@@ -12,6 +12,7 @@ import { useAuthStore } from '../stores/authStore'
 import type { BeritaAcara } from '../types'
 import { toast } from 'vue-sonner'
 import { formatDateTime } from '../utils/date'
+import { buildDownloadFilename, downloadBlob } from '../utils/download'
 import { Eye, Pencil, Download, Upload, FileText } from '@lucide/vue'
 
 const auth = useAuthStore()
@@ -118,15 +119,10 @@ function onDrop(e: DragEvent) {
   selectedFile.value = file
 }
 
-async function handleDownload(certificateId: number) {
+async function handleDownload(certificateId: number, nomorAgenda?: string | null) {
   try {
     const blob = await certificateApi.download(certificateId)
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `sertifikat-${certificateId}.pdf`
-    a.click()
-    window.URL.revokeObjectURL(url)
+    downloadBlob(blob, buildDownloadFilename('sertifikat', nomorAgenda, certificateId, 'pdf'))
   } catch {
     toast.error('Gagal mengunduh sertifikat')
   }
@@ -239,7 +235,7 @@ function switchToUpload() {
                       <button
                         class="icon-btn icon-btn--accent"
                         title="Download Sertifikat"
-                        @click="handleDownload(item.certificate.id)"
+                        @click="handleDownload(item.certificate.id, item.nomor_agenda)"
                       >
                         <Download :size="16" />
                       </button>
@@ -348,7 +344,7 @@ function switchToUpload() {
 
         <template #footer>
           <template v-if="mode === 'view' && selectedItem?.certificate">
-            <Button variant="secondary" size="sm" @click="handleDownload(selectedItem.certificate.id)">
+            <Button variant="secondary" size="sm" @click="handleDownload(selectedItem.certificate.id, selectedItem.nomor_agenda)">
               <Download :size="14" />
               Download
             </Button>

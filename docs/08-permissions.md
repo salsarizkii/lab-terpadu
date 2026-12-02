@@ -20,7 +20,7 @@ Role-Based Access Control — granular permission management.
      └── Hybrid system: string column + pivot table
 ```
 
-## Permission List (26)
+## Permission List (27)
 
 Sumber: `database/seeders/PermissionsSeeder.php`.
 
@@ -30,7 +30,7 @@ Sumber: `database/seeders/PermissionsSeeder.php`.
 |---|---|
 | `dashboard` | Dashboard |
 
-### Group: Berita Acara (5)
+### Group: Berita Acara (6)
 
 | Name | Display Name |
 |---|---|
@@ -39,6 +39,7 @@ Sumber: `database/seeders/PermissionsSeeder.php`.
 | `berita_acara_assign` | Menugaskan Analis |
 | `berita_acara_riwayat_personal` | Personal Riwayat Berita Acara |
 | `berita_acara_riwayat_semua` | Riwayat Seluruh Berita Acara |
+| `penyerahan_sample` | Penyerahan Sampel |
 
 ### Group: Pembayaran (5)
 
@@ -96,12 +97,12 @@ Sumber: `database/seeders/DatabaseSeeder.php` (per-install baru via `migrate:fre
 
 | Role | Permissions |
 |---|---|
-| `superadmin` | Semua 26 permission (plus bypass middleware) |
-| `admin` | `berita_acara_assign`, `berita_acara_create`, `berita_acara_riwayat_personal`, `berita_acara_riwayat_semua`, `berita_acara_verify`, `certificate_download`, `certificate_upload`, `certificate_view`, `dashboard`, `form_manage_berita_acara`, `form_manage_kelola_harga_instrumen`, `form_manage_perhitungan_biaya`, `payment_confirm`, `payment_riwayat_personal`, `payment_riwayat_semua` |
-| `penyelia` | `berita_acara_assign`, `berita_acara_riwayat_personal`, `berita_acara_riwayat_semua`, `berita_acara_verify`, `dashboard`, `hasil_pengujian_rekap`, `hasil_pengujian_riwayat_personal`, `hasil_pengujian_riwayat_semua` |
+| `superadmin` | Semua 27 permission (plus bypass middleware) |
+| `admin` | `berita_acara_assign`, `berita_acara_create`, `berita_acara_riwayat_personal`, `berita_acara_riwayat_semua`, `berita_acara_verify`, `certificate_download`, `certificate_upload`, `certificate_view`, `dashboard`, `form_manage_berita_acara`, `form_manage_kelola_harga_instrumen`, `form_manage_perhitungan_biaya`, `payment_confirm`, `payment_riwayat_personal`, `payment_riwayat_semua`, `penyerahan_sample` |
+| `penyelia` | `berita_acara_assign`, `berita_acara_riwayat_personal`, `berita_acara_riwayat_semua`, `berita_acara_verify`, `dashboard`, `hasil_pengujian_rekap`, `hasil_pengujian_riwayat_personal`, `hasil_pengujian_riwayat_semua`, `penyerahan_sample` |
 | `manager_teknis` | `berita_acara_riwayat_personal`, `berita_acara_riwayat_semua`, `dashboard`, `hasil_pengujian_rekap`, `hasil_pengujian_riwayat_personal`, `hasil_pengujian_riwayat_semua`, `payment_confirm`, `payment_riwayat_personal`, `payment_riwayat_semua`, `payment_upload` |
 | `analyst` | `dashboard`, `form_manage_kelola_harga_instrumen`, `form_manage_perhitungan_biaya`, `form_manage_rekap_analis`, `hasil_pengujian_rekap`, `hasil_pengujian_riwayat_personal` |
-| `user` | `dashboard`, `berita_acara_create`, `berita_acara_riwayat_personal`, `hasil_pengujian_riwayat_personal`, `payment_upload`, `payment_discount`, `payment_riwayat_personal`, `discount_riwayat_personal`, `certificate_view`, `certificate_download` |
+| `user` | `dashboard`, `berita_acara_create`, `berita_acara_riwayat_personal`, `hasil_pengujian_riwayat_personal`, `payment_upload`, `payment_discount`, `payment_riwayat_personal`, `discount_riwayat_personal`, `certificate_view`, `certificate_download`, `penyerahan_sample` |
 
 ## Role Management
 
@@ -110,10 +111,10 @@ Sumber: `database/seeders/DatabaseSeeder.php` (per-install baru via `migrate:fre
 | Role | is_system | Users | Keterangan |
 |---|---|---|---|
 | `superadmin` | true | 1 (seeded) | All (bypass) |
-| `admin` | false | seeded | 15 permission (lihat tabel di atas) |
+| `admin` | false | seeded | 16 permission (lihat tabel di atas) |
 | `analyst` | false | seeded | 6 permission |
-| `user` | false | seeded | 10 permission |
-| `penyelia` | false | seeded | 8 permission |
+| `user` | false | seeded | 11 permission |
+| `penyelia` | false | seeded | 9 permission |
 | `manager_teknis` | false | seeded | 10 permission |
 
 ### Role CRUD Rules
@@ -190,6 +191,6 @@ Saat prerequisite di-uncheck, permission dependennya otomatis ikut ter-uncheck.
 
 ```php
 // PermissionsSeeder.php
-// 26 permissions, dibuat via firstOrCreate (idempotent)
+// 27 permissions, dibuat via firstOrCreate (idempotent)
 // DatabaseSeeder.php sync permission ke 6 role default
 ```

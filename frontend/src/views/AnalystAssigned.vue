@@ -12,6 +12,7 @@ import PengujianForm from '../components/analyst/PengujianForm.vue'
 import BeritaAcaraDetailView from '../components/admin/BeritaAcaraDetailView.vue'
 import SkeletonDetail from '../components/common/SkeletonDetail.vue'
 import ActivityTimeline from '../components/common/ActivityTimeline.vue'
+import SampleSubmissionCard from '../components/common/SampleSubmissionCard.vue'
 import { analystApi } from '../api/analyst'
 import { useAuthStore } from '../stores/authStore'
 import type { BeritaAcara } from '../types'
@@ -102,6 +103,11 @@ async function handleSampleUpdate(data: any) {
   }
 }
 
+function onSampleUpdated(updated: BeritaAcara) {
+  if (!item.value) return
+  item.value = { ...item.value, ...updated }
+}
+
 async function markReady(sampleId: number) {
   if (!item.value) return
   try {
@@ -184,6 +190,10 @@ async function handleRejectDiscount() {
           <div class="detail-main">
             <Card title="Data Berita Acara">
               <BeritaAcaraDetailView :berita-acara="item" :hide-sections="['verifikasi', 'pembayaran']" :override-status="getSampleBadgeObj()" />
+            </Card>
+
+            <Card title="Penyerahan Sampel" style="margin-top: 24px;">
+              <SampleSubmissionCard :berita-acara="item" @updated="onSampleUpdated" />
             </Card>
 
             <Card title="Riwayat Aktivitas" style="margin-top: 24px;">

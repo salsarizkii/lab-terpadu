@@ -85,6 +85,12 @@ class PaymentController extends Controller
             $q->where('user_id', auth()->id());
         })->findOrFail($id);
 
+        if ($payment->discount_status === 'pending') {
+            return response()->json([
+                'message' => 'Pembayaran dibekukan sampai pengajuan diskon diproses admin.',
+            ], 423);
+        }
+
         $updateData = [
             'payment_proof' => $request->file('payment_proof')->store('payments', 'public'),
             'status' => 'pending',

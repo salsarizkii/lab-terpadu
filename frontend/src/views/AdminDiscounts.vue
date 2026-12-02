@@ -97,7 +97,6 @@ const discountHistoryAsLogs = computed(() =>
 )
 
 function openModal(item: DiscountRequest) {
-  showHistory.value = false
   historyItems.value = []
   selectedItem.value = item
   // auto-load riwayat pengajuan diskon ketika popup dibuka
@@ -126,7 +125,6 @@ function openModal(item: DiscountRequest) {
 
 function closeModal() {
   showModal.value = false
-  showHistory.value = false
   selectedItem.value = null
 }
 

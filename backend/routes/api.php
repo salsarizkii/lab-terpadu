@@ -29,6 +29,9 @@ Route::middleware('api.token')->group(function () {
     Route::put('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::put('/auth/password', [AuthController::class, 'changePassword']);
 
+    // Notifikasi angka pada sidebar (item yang menunggu aksi)
+    Route::get('/sidebar-counts', [\App\Http\Controllers\Api\NotificationController::class, 'sidebarCounts']);
+
     // Generic file upload
     Route::post('/upload-file', [\App\Http\Controllers\Api\UploadController::class, 'store']);
 
@@ -44,8 +47,6 @@ Route::middleware('api.token')->group(function () {
             ->middleware('permission:berita_acara_create');
         Route::get('/berita-acara/{id}', [BeritaAcaraController::class, 'show']);
         Route::put('/berita-acara/{id}', [BeritaAcaraController::class, 'update'])
-            ->middleware('permission:berita_acara_create');
-        Route::post('/berita-acara/{id}/sample-submission', [BeritaAcaraController::class, 'markSampleSubmitted'])
             ->middleware('permission:berita_acara_create');
         Route::delete('/berita-acara/{id}', [BeritaAcaraController::class, 'destroy'])
             ->middleware('permission:berita_acara_create');
@@ -64,6 +65,10 @@ Route::middleware('api.token')->group(function () {
         Route::get('/certificates/{id}/download', [CertificateController::class, 'download'])
             ->middleware('permission:certificate_download');
     });
+
+    // Penyerahan sampel — dapat dilakukan siapa saja yang memiliki permission ini
+    Route::post('/user/berita-acara/{id}/sample-submission', [BeritaAcaraController::class, 'markSampleSubmitted'])
+        ->middleware(['api.token:penyerahan_sample', 'permission:penyerahan_sample']);
 
     Route::middleware('api.token:berita_acara_riwayat_semua,berita_acara_verify,berita_acara_assign,hasil_pengujian_rekap,hasil_pengujian_riwayat_semua,payment_riwayat_semua,payment_confirm,user_view,user_verify,form_manage_berita_acara,form_manage_rekap_analis,form_manage_perhitungan_biaya,form_manage_kelola_harga_instrumen,discount_verifikasi,discount_riwayat_semua,certificate_upload')->prefix('/admin')->group(function () {
         Route::get('/berita-acara', [AdminController::class, 'beritaAcaraIndex']);
@@ -249,6 +254,10 @@ Route::middleware('api.token')->group(function () {
 
     // Public/Authenticated Word (.docx) Download — data asli terisi
     Route::get('/docx-generate/{type}/{id}', [PdfTemplateController::class, 'generateDocx']);
+
+    // Berkas rekap analis yang diunggah (untuk merge saat download)
+    Route::get('/rekap-analis/{id}/berkas', [PdfTemplateController::class, 'rekapBerkas']);
+    Route::get('/rekap-analis/{id}/berkas-pdf', [PdfTemplateController::class, 'rekapBerkasPdf']);
 
     // Superadmin routes for role and user management
     Route::middleware('api.token:superadmin')->prefix('/admin')->group(function () {

@@ -86,6 +86,33 @@ class DocxPdfService
     }
 
     /**
+     * Konversi file .docx apa pun menjadi PDF (dipakai untuk merge berkas rekap unggahan).
+     *
+     * @return string|null Binary PDF, atau null bila gagal/tidak tersedia.
+     */
+    public static function convertDocxToPdf(string $docxPath): ?string
+    {
+        if (!is_file($docxPath)) {
+            return null;
+        }
+
+        try {
+            if (config('pdf.use_word_com', false)) {
+                $pdf = self::docxToPdfViaWord($docxPath);
+                if ($pdf !== null) {
+                    return $pdf;
+                }
+            }
+
+            return self::docxToPdfViaChrome($docxPath);
+        } catch (\Throwable $e) {
+            Log::error('DocxPdfService: gagal konversi docx: ' . $e->getMessage());
+        }
+
+        return null;
+    }
+
+    /**
      * Render .docx terisi → PDF via PhpWord + DomPDF (murni PHP).
      * Mempertahankan struktur dokumen (tabel, font, ukuran) sehingga hasilnya
      * mirip render Word, bukan konversi HTML.

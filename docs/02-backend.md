@@ -54,7 +54,7 @@ backend/
 │   ├── seeders/
 │   │   ├── DatabaseSeeder.php
 │   │   ├── SuperAdminSeeder.php           # superadmin role + account
-│   │   └── PermissionsSeeder.php          # 22 permissions
+│   │   └── PermissionsSeeder.php          # 27 permissions
 │   └── form_templates/
 │       ├── 0001_form_berita_acara.json
 │       └── 0002_form_rekap_analis.json
@@ -106,6 +106,7 @@ backend/
 | GET | `api/user/berita-acara/{id}` | BeritaAcaraController@show | BA detail |
 | POST | `api/user/berita-acara` | BeritaAcaraController@store | Create BA |
 | POST | `api/user/berita-acara/{id}` | BeritaAcaraController@update | Update BA (_method=PUT) |
+| POST | `api/user/berita-acara/{id}/sample-submission` | BeritaAcaraController@markSampleSubmitted | Tandai sampel sudah diserahkan (permission `penyerahan_sample`, siapa saja yang punya permission) |
 | GET | `api/user/payments` | PaymentController@index | User's payments |
 | GET | `api/user/payments/{id}` | PaymentController@show | Payment detail |
 | POST | `api/user/payments` | PaymentController@store | Create payment |
@@ -188,8 +189,12 @@ backend/
 | POST | `api/admin/pdf-templates/{type}/preview` | PdfTemplateController@preview | Preview tanpa simpan (terima override semua pengaturan) |
 | POST | `api/admin/pdf-templates/{type}/preview-docx` | PdfTemplateController@previewDocx | Preview Word: .docx hasil isi data contoh (tanpa konversi) |
 | POST | `api/admin/pdf-templates/{type}/reset` | PdfTemplateController@reset | Kembalikan ke template seeder |
-| GET | `api/pdf-generate/{type}/{id}` | PdfTemplateController@generate | Download PDF data nyata |
-| GET | `api/docx-generate/{type}/{id}` | PdfTemplateController@generateDocx | Download .docx data nyata terisi (murni PHP) |
+| GET | `api/pdf-generate/{type}/{id}` | PdfTemplateController@generate | Download PDF data nyata (nama file `{tipe}_{nomor_agenda}.pdf`) |
+| GET | `api/docx-generate/{type}/{id}` | PdfTemplateController@generateDocx | Download .docx data nyata terisi (murni PHP, nama file `{tipe}_{nomor_agenda}.docx`) |
+| GET | `api/rekap-analis/{id}/berkas` | PdfTemplateController@rekapBerkas | Berkas rekap analis yang diunggah (mentah, untuk merge) |
+| GET | `api/rekap-analis/{id}/berkas-pdf` | PdfTemplateController@rekapBerkasPdf | Berkas rekap analis dalam PDF (konversi .docx bila perlu, untuk merge) |
+
+Saat mengunduh `rekap_analis`, jika BA punya `berkas_ulang`, hasil PDF digabung (merge) dengan berkas unggahan menjadi satu dokumen.
 
 Tipe: `berita_acara`, `rekap_analis`, `tagihan`, `sertifikat`, `pengambilan_sisa_sampel` (Form Pengambilan Sisa Sampel/Bahan — data nyata diambil dari `BeritaAcara` + daftar sampelnya).
 

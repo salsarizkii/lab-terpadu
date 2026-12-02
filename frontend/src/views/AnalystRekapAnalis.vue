@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '../components/common/AppLayout.vue'
 import PageHeader from '../components/common/PageHeader.vue'
@@ -13,6 +13,7 @@ import FormSelect from '../components/common/FormSelect.vue'
 import { analystApi } from '../api/analyst'
 import { formulaApi, type Formula } from '../api/formula'
 import { formTemplateApi } from '../api/formTemplate'
+import { readSession, writeSession, clearSession } from '../utils/persist'
 import type { BeritaAcara, FormField } from '../types'
 import { toast } from 'vue-sonner'
 import { Upload, X, FileText, Eye, Download } from '@lucide/vue'
@@ -24,8 +25,6 @@ const router = useRouter()
 const item = ref<BeritaAcara | null>(null)
 const loading = ref(true)
 const saving = ref(false)
-const showConfirmSubmit = ref(false)
-const sampleAnswer = ref<'sudah' | 'belum' | null>(null)
 
 const templateFields = ref<FormField[]>([])
 const templateIdVal = ref<number | null>(null)
@@ -73,6 +72,11 @@ interface FormulaRow {
 }
 let rowIdCounter = 0
 const formulaRows = ref<FormulaRow[]>([])
+
+const persistKey = computed(() => String(route.params.id))
+watch(biaya, (v) => writeSession(`rekap_biaya_${persistKey.value}`, v))
+watch(keterangan, (v) => writeSession(`rekap_keterangan_${persistKey.value}`, v))
+watch(formulaRows, (v) => writeSession(`rekap_rows_${persistKey.value}`, v), { deep: true })
 
 function addFormulaRow() {
   formulaRows.value.push({
@@ -247,7 +251,7 @@ async function handleUploadBerkas() {
       item.value = { ...item.value, berkas_ulang: result.berkas_ulang }
     }
     berkasFile.value = null
-    toast.success('File Upload Berkas Ulang berhasil diupload')
+    toast.success('File Upload Rekap Analis berhasil diupload')
   } catch (e: any) {
     toast.error(e.response?.data?.message || 'Gagal upload file')
   } finally {
@@ -262,7 +266,7 @@ async function handleRemoveBerkas() {
     if (item.value) {
       item.value = { ...item.value, berkas_ulang: undefined }
     }
-    toast.success('File Upload Berkas Ulang berhasil dihapus')
+    toast.success('File Upload Rekap Analis berhasil dihapus')
   } catch (e: any) {
     toast.error(e.response?.data?.message || 'Gagal menghapus file')
   }
@@ -282,43 +286,60 @@ onMounted(async () => {
     ])
     item.value = baData
     formulas.value = Array.isArray(formulasData) ? formulasData : []
-    if (item.value?.biaya) {
+
+    const savedBiaya = readSession<string>(`rekap_biaya_${id}`)
+    const savedKeterangan = readSession<string>(`rekap_keterangan_${id}`)
+    const savedRows = readSession<FormulaRow[]>(`rekap_rows_${id}`)
+
+    if (savedBiaya !== null && savedBiaya !== undefined) {
+      biaya.value = savedBiaya
+    } else if (item.value?.biaya) {
       biaya.value = String(item.value.biaya)
     }
-    // Load existing formula rows
-    if (item.value?.formula_id) {
-      const f = formulas.value.find(x => x.id === item.value!.formula_id)
-      if (f) {
-        formulaRows.value.push({
-          id: ++rowIdCounter,
-          formulaId: f.id,
-          formula: f,
-          calculating: false,
-          biaya: item.value?.biaya || null,
-          resolvedValues: null,
-          tokens: parseFormulaExpression(f.expression, f.variables || []),
-          manualNote: '',
-        })
-      }
+
+    if (savedKeterangan !== null && savedKeterangan !== undefined) {
+      keterangan.value = savedKeterangan
     }
-    // Load existing custom items as formula rows
-    if (item.value?.custom_items && Array.isArray(item.value.custom_items)) {
-      for (const ci of item.value.custom_items) {
-        formulaRows.value.push({
-          id: ++rowIdCounter,
-          formulaId: -1,
-          formula: null,
-          calculating: false,
-          biaya: ci.amount || 0,
-          resolvedValues: null,
-          tokens: [],
-          manualNote: ci.name || '',
-        })
+
+    if (savedRows && savedRows.length > 0) {
+      formulaRows.value = savedRows
+      rowIdCounter = savedRows.reduce((max, row) => Math.max(max, row.id), 0)
+    } else {
+      // Load existing formula rows
+      if (item.value?.formula_id) {
+        const f = formulas.value.find(x => x.id === item.value!.formula_id)
+        if (f) {
+          formulaRows.value.push({
+            id: ++rowIdCounter,
+            formulaId: f.id,
+            formula: f,
+            calculating: false,
+            biaya: item.value?.biaya || null,
+            resolvedValues: null,
+            tokens: parseFormulaExpression(f.expression, f.variables || []),
+            manualNote: '',
+          })
+        }
       }
-    }
-    // Always have at least one formula row
-    if (formulaRows.value.length === 0) {
-      addFormulaRow()
+      // Load existing custom items as formula rows
+      if (item.value?.custom_items && Array.isArray(item.value.custom_items)) {
+        for (const ci of item.value.custom_items) {
+          formulaRows.value.push({
+            id: ++rowIdCounter,
+            formulaId: -1,
+            formula: null,
+            calculating: false,
+            biaya: ci.amount || 0,
+            resolvedValues: null,
+            tokens: [],
+            manualNote: ci.name || '',
+          })
+        }
+      }
+      // Always have at least one formula row
+      if (formulaRows.value.length === 0) {
+        addFormulaRow()
+      }
     }
     if (item.value?.form_template_id) {
       await loadTemplate(item.value.form_template_id)
@@ -401,7 +422,7 @@ function scrollToField(fieldId: string) {
   }
 }
 
-function handleSubmit() {
+async function handleSubmit() {
   if (!dynamicFormRef.value || !item.value) {
     toast.error('Form belum siap')
     return
@@ -431,12 +452,6 @@ function handleSubmit() {
     }
   }
 
-  sampleAnswer.value = null
-  showConfirmSubmit.value = true
-}
-
-async function confirmSubmit() {
-  showConfirmSubmit.value = false
   await doSubmit()
 }
 
@@ -461,10 +476,12 @@ async function doSubmit() {
     })
     const updated = await analystApi.getBeritaAcaraDetail(item.value.id)
     item.value = updated
+    clearSession(`rekap_biaya_${item.value.id}`)
+    clearSession(`rekap_keterangan_${item.value.id}`)
+    clearSession(`rekap_rows_${item.value.id}`)
+    dynamicFormRef.value?.clearPersisted?.()
+    rekapDynamicFormRef.value?.clearPersisted?.()
     toast.success('Rekap analis berhasil disimpan')
-    if (sampleAnswer.value === 'belum') {
-      toast.warning('Jangan lupa update penyerahan sampel di sistem jika sampel sudah diterima.')
-    }
     router.push(`/analyst/samples/${item.value.id}`)
   } catch (e: any) {
     toast.error(e.response?.data?.message || 'Gagal menyimpan rekap analis')
@@ -502,6 +519,7 @@ async function doSubmit() {
               ref="dynamicFormRef"
               :fields="templateFields"
               :initial-data="getInitialData()"
+              :persist-key="`rekap_main_${persistKey}`"
               @update:values="handleValuesUpdate"
             />
 
@@ -513,14 +531,14 @@ async function doSubmit() {
                 ref="rekapDynamicFormRef"
                 :fields="rekapFields"
                 :initial-data="getRekapInitialData()"
+                :persist-key="`rekap_extra_${persistKey}`"
                 @update:values="handleRekapValuesUpdate"
               />
             </div>
 
             <!-- Upload Berkas Ulang Section -->
             <div class="akses-section">
-              <label class="akses-label">Upload Berkas Ulang</label>
-              <p class="akses-desc">File berkas ulang untuk rekap analis (terpisah dari file upload akses berita acara).</p>
+              <label class="akses-label">Upload Rekap Analis</label>
 
               <!-- Existing file -->
               <div v-if="berkasPath && !berkasFile" class="akses-file-preview">
@@ -677,31 +695,6 @@ async function doSubmit() {
       </template>
     </div>
   </AppLayout>
-
-  <!-- Konfirmasi Submit Modal -->
-  <Modal :show="showConfirmSubmit" title="Konfirmasi Submit Rekap Analis" size="sm" :closable="false">
-    <p class="confirm-question">Apakah Anda yakin ingin mengirim rekap analis ini?</p>
-    <div class="sample-question">
-      <p class="sample-question__label">
-        Apakah sampel sudah diterima lab?
-        <span class="sample-question__optional">(opsional)</span>
-      </p>
-      <div class="sample-question__options">
-        <label class="radio-option" :class="{ 'radio-option--active': sampleAnswer === 'sudah' }">
-          <input type="radio" value="sudah" v-model="sampleAnswer" />
-          <span>Sudah</span>
-        </label>
-        <label class="radio-option" :class="{ 'radio-option--active': sampleAnswer === 'belum' }">
-          <input type="radio" value="belum" v-model="sampleAnswer" />
-          <span>Belum</span>
-        </label>
-      </div>
-    </div>
-    <template #footer>
-      <Button variant="outline" @click="showConfirmSubmit = false">Batal</Button>
-      <Button variant="success" @click="confirmSubmit">Ya, Kirim</Button>
-    </template>
-  </Modal>
 
   <!-- Preview Modal -->
   <Modal :show="showPreviewModal" :title="berkasFileName" size="lg" @close="showPreviewModal = false">

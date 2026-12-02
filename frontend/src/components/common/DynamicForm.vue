@@ -4,6 +4,7 @@ import FormInput from './FormInput.vue'
 import FormTextarea from './FormTextarea.vue'
 import FormSelect from './FormSelect.vue'
 import { Upload, FileText, X } from '@lucide/vue'
+import { readSession, writeSession, clearSession } from '../../utils/persist'
 import type { FormField } from '../../types'
 
 const FILE_ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx'
@@ -24,6 +25,7 @@ function isFileValue(v: any): v is File {
 const props = defineProps<{
   fields: FormField[]
   initialData?: Record<string, any>
+  persistKey?: string
 }>()
 
 const emit = defineEmits<{
@@ -43,13 +45,31 @@ watch(() => props.fields, () => {
 
 watch(values, (val) => {
   emit('update:values', { ...val })
+  if (props.persistKey) {
+    writeSession(props.persistKey, serializableValues(val))
+  }
 }, { deep: true })
 
+function serializableValues(val: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {}
+  for (const [key, value] of Object.entries(val)) {
+    if (isFileValue(value)) continue
+    if (typeof Blob !== 'undefined' && value instanceof Blob) continue
+    out[key] = value
+  }
+  return out
+}
+
 function initValues() {
+  const saved = props.persistKey ? readSession<Record<string, any>>(props.persistKey) : null
   const v: Record<string, any> = {}
   props.fields.forEach((f, i) => {
     const key = fieldKey(f, i)
-    if (props.initialData && props.initialData[key] !== undefined) {
+    if (f.type === 'file') {
+      v[key] = props.initialData?.[key] ?? ''
+    } else if (saved && saved[key] !== undefined) {
+      v[key] = saved[key]
+    } else if (props.initialData && props.initialData[key] !== undefined) {
       v[key] = props.initialData[key]
     } else if (f.type === 'checkbox') {
       v[key] = []
@@ -58,6 +78,12 @@ function initValues() {
     }
   })
   values.value = v
+}
+
+function clearPersisted() {
+  if (props.persistKey) {
+    clearSession(props.persistKey)
+  }
 }
 
 function fieldKey(f: FormField, i: number): string {
@@ -180,7 +206,7 @@ function hasError(f: FormField, i: number): boolean {
   return errors.value.has(fieldKey(f, i))
 }
 
-defineExpose({ values, validate })
+defineExpose({ values, validate, clearPersisted })
 </script>
 
 <template>

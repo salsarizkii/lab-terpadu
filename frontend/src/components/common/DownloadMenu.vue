@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import api from '../../api/axios'
 import { useAuthStore } from '../../stores/authStore'
+import { buildDownloadFilename, downloadBlob } from '../../utils/download'
+import { downloadRekapAnalis } from '../../utils/rekapDownload'
 import type { BeritaAcara } from '../../types'
 import Button from './Button.vue'
 
@@ -50,12 +52,10 @@ const items = computed<DownloadItem[]>(() => {
       { key: 'rekap-docx', label: 'Rekap Analis', format: 'docx' },
     )
   }
-  if (isStaff.value) {
-    list.push(
-      { key: 'lks-pdf', label: 'Lembar Kendali Sampel', format: 'pdf' },
-      { key: 'lks-docx', label: 'Lembar Kendali Sampel', format: 'docx' },
-    )
-  }
+  list.push(
+    { key: 'lks-pdf', label: 'Lembar Kendali Sampel', format: 'pdf' },
+    { key: 'lks-docx', label: 'Lembar Kendali Sampel', format: 'docx' },
+  )
   if (ba.payment) {
     list.push(
       { key: 'tagihan-pdf', label: 'Tagihan', format: 'pdf' },
@@ -123,21 +123,19 @@ async function handleDownload(item: DownloadItem) {
   open.value = false
   const loadingToast = toast.loading(`Menyiapkan dokumen ${item.label} (${format === 'pdf' ? 'PDF' : 'Word'})...`)
   try {
-    const { data } = await api.get<Blob>(url, {
-      responseType: 'blob',
-      timeout: 180000,
-    })
-    if (!(data instanceof Blob) || data.size === 0) {
-      throw new Error('Dokumen kosong')
+    if (type === 'rekap_analis') {
+      await downloadRekapAnalis(props.beritaAcara, format)
+    } else {
+      const { data } = await api.get<Blob>(url, {
+        responseType: 'blob',
+        timeout: 180000,
+      })
+      if (!(data instanceof Blob) || data.size === 0) {
+        throw new Error('Dokumen kosong')
+      }
+      const filename = buildDownloadFilename(type, props.beritaAcara.nomor_agenda, id, format)
+      downloadBlob(data, filename)
     }
-    const blobUrl = window.URL.createObjectURL(data)
-    const a = document.createElement('a')
-    a.href = blobUrl
-    a.download = `${type}_${id}.${format}`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000)
     toast.success(`${item.label} (${format === 'pdf' ? 'PDF' : 'Word'}) berhasil diunduh`, { id: loadingToast })
   } catch {
     toast.error('Gagal mengunduh dokumen, silakan coba lagi', { id: loadingToast })

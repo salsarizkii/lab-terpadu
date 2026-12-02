@@ -17,10 +17,12 @@ import FormInput from '../components/common/FormInput.vue'
 import DynamicForm from '../components/common/DynamicForm.vue'
 import ActivityTimeline from '../components/common/ActivityTimeline.vue'
 import DownloadMenu from '../components/common/DownloadMenu.vue'
+import SampleSubmissionCard from '../components/common/SampleSubmissionCard.vue'
 import { adminApi } from '../api/admin'
 import { verificationApi } from '../api/verification'
 import { formTemplateApi } from '../api/formTemplate'
 import { uploadApi } from '../api/upload'
+import { readSession, writeSession, clearSession } from '../utils/persist'
 import { useAuthStore } from '../stores/authStore'
 import type { BeritaAcara, User, FormField } from '../types'
 import { toast } from 'vue-sonner'
@@ -401,12 +403,23 @@ const editMode = computed<'template' | 'legacy'>(() =>
   item.value?.form_template_id && templateFields.value.length > 0 ? 'template' : 'legacy'
 )
 
+const editPersistKey = computed(() => `admin_edit_${item.value?.id ?? 'x'}`)
+const legacyEditPersistKey = computed(() => `admin_edit_legacy_${item.value?.id ?? 'x'}`)
+
+watch(legacyEdit, (val) => {
+  writeSession(legacyEditPersistKey.value, val)
+}, { deep: true })
+
 function openEdit() {
   if (!item.value) return
   editValues.value = {}
   legacyEdit.value = { ...legacyEditDefaults }
   for (const f of legacyEditFields) {
     legacyEdit.value[f.key] = (item.value as any)[f.key] ?? ''
+  }
+  const savedLegacy = readSession<Record<LegacyEditKey, string>>(legacyEditPersistKey.value)
+  if (savedLegacy) {
+    legacyEdit.value = { ...legacyEdit.value, ...savedLegacy }
   }
   showEditModal.value = true
 }
@@ -456,6 +469,9 @@ async function submitEdit() {
     }
     const updated = await adminApi.updateBeritaAcara(item.value.id, fd)
     item.value = updated
+    clearSession(editPersistKey.value)
+    clearSession(legacyEditPersistKey.value)
+    editDynamicRef.value?.clearPersisted?.()
     showEditModal.value = false
     toast.success('Data berita acara diperbarui')
   } catch (e: any) {
@@ -506,15 +522,9 @@ function formatFieldValue(value: any): string {
   return String(value)
 }
 
-function formatSampleDate(iso?: string | null): string {
-  if (!iso) return '-'
-  return new Date(iso).toLocaleString('id-ID', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+function onSampleUpdated(updated: BeritaAcara) {
+  if (!item.value) return
+  item.value = { ...item.value, ...updated }
 }
 
 function getRevisionDiff(rev: any) {
@@ -573,13 +583,7 @@ function getRevisionDiff(rev: any) {
             </Card>
 
             <Card title="Penyerahan Sampel" style="margin-top: 24px;">
-              <div v-if="item.sample_submitted" class="sample-status sample-status--done">
-                <div class="sample-status__title">Sampel sudah diserahkan pada {{ formatSampleDate(item.sample_submitted_at) }}</div>
-              </div>
-              <div v-else class="sample-status sample-status--pending">
-                <div class="sample-status__title">Sampel belum diserahkan</div>
-                <p class="sample-status__desc">Jangan lupa update di sistem jika sudah menyerahkan sampel.</p>
-              </div>
+              <SampleSubmissionCard :berita-acara="item" @updated="onSampleUpdated" />
             </Card>
 
             <Card title="Riwayat Aktivitas" style="margin-top: 24px;">
@@ -682,48 +686,6 @@ function getRevisionDiff(rev: any) {
                   </div>
                 </template>
 
-                <template v-if="auth.hasPermission('berita_acara_assign')">
-                  <div class="section-divider">
-                    <div v-if="assignedAnalysts.length" class="assign-summary">
-                      <div class="assign-summary__label">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
-                        Analis Ditugaskan
-                      </div>
-                      <div class="assign-summary__chips">
-                        <span v-for="a in assignedAnalysts" :key="a.id" class="assign-chip">{{ a.name }}</span>
-                      </div>
-                      <button
-                        class="assign-edit"
-                        title="Ubah penugasan analis"
-                        @click="showAssignForm = !showAssignForm"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                      </button>
-                    </div>
-
-                    <Button
-                      v-else
-                      block
-                      variant="outline"
-                      :disabled="!canAssign"
-                      @click="showAssignForm = !showAssignForm"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line id="line" x1="19" x2="19" y1="8" y2="14"/><line id="line" x1="22" x2="16" y1="11" y2="11"/></svg>
-                      Assign Analis
-                    </Button>
-
-                    <div v-if="showAssignForm" class="assign-form">
-                      <AnalystAssignment
-                        :berita-acara-id="item.id"
-                        :analysts="analysts"
-                        v-model="currentAnalystIds"
-                        :loading="savingAnalyst"
-                        @assign="handleAssign"
-                      />
-                    </div>
-                  </div>
-                </template>
-
                 <template v-if="auth.hasPermission('berita_acara_verify')">
                   <div class="section-divider">
                     <div v-if="assignedPenyelias.length" class="assign-summary">
@@ -762,6 +724,48 @@ function getRevisionDiff(rev: any) {
                         submit-label="Assign"
                         hint="Pilih satu atau lebih penyelia untuk memverifikasi berita acara ini."
                         @assign="handleAssignPenyelia"
+                      />
+                    </div>
+                  </div>
+                </template>
+
+                <template v-if="auth.hasPermission('berita_acara_assign')">
+                  <div class="section-divider">
+                    <div v-if="assignedAnalysts.length" class="assign-summary">
+                      <div class="assign-summary__label">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
+                        Analis Ditugaskan
+                      </div>
+                      <div class="assign-summary__chips">
+                        <span v-for="a in assignedAnalysts" :key="a.id" class="assign-chip">{{ a.name }}</span>
+                      </div>
+                      <button
+                        class="assign-edit"
+                        title="Ubah penugasan analis"
+                        @click="showAssignForm = !showAssignForm"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                      </button>
+                    </div>
+
+                    <Button
+                      v-else
+                      block
+                      variant="outline"
+                      :disabled="!canAssign"
+                      @click="showAssignForm = !showAssignForm"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line id="line" x1="19" x2="19" y1="8" y2="14"/><line id="line" x1="22" x2="16" y1="11" y2="11"/></svg>
+                      Assign Analis
+                    </Button>
+
+                    <div v-if="showAssignForm" class="assign-form">
+                      <AnalystAssignment
+                        :berita-acara-id="item.id"
+                        :analysts="analysts"
+                        v-model="currentAnalystIds"
+                        :loading="savingAnalyst"
+                        @assign="handleAssign"
                       />
                     </div>
                   </div>
@@ -841,6 +845,7 @@ function getRevisionDiff(rev: any) {
             ref="editDynamicRef"
             :fields="templateFields"
             :initial-data="item?.form_data || undefined"
+            :persist-key="editPersistKey"
             @update:values="editValues = $event"
           />
         </div>

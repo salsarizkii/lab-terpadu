@@ -10,6 +10,7 @@ import SkeletonDetail from '../components/common/SkeletonDetail.vue'
 import ActivityTimeline from '../components/common/ActivityTimeline.vue'
 import { paymentApi } from '../api/payment'
 import api from '../api/axios'
+import { buildDownloadFilename, downloadBlob } from '../utils/download'
 import type { Payment } from '../types'
 import { toast } from 'vue-sonner'
 import {
@@ -63,6 +64,7 @@ const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 // 2 MB
 
 const showProofPreview = ref(false)
 const discountStatus = computed(() => (payment.value as any)?.discount_status)
+const discountPending = computed(() => discountStatus.value === 'pending')
 
 const parsedCustomItems = computed(() => {
   const ba = payment.value?.berita_acara
@@ -200,6 +202,10 @@ async function handleSubmitDiscount() {
 }
 
 function openUploadModal() {
+  if (discountPending.value) {
+    toast.warning('Pembayaran dibekukan sampai pengajuan diskon diproses admin.')
+    return
+  }
   clearSelectedFile()
   proofKeterangan.value = payment.value?.keterangan || ''
   showUploadModal.value = true
@@ -270,6 +276,10 @@ function triggerFileSelect() {
 
 async function handleUploadProof() {
   if (!payment.value || !proofFile.value) return
+  if (discountPending.value) {
+    toast.warning('Pembayaran dibekukan sampai pengajuan diskon diproses admin.')
+    return
+  }
   if (!isValidFileSize.value) {
     toast.error('Ukuran file melebihi batas maksimal 2.0 MB')
     return
@@ -297,6 +307,10 @@ async function handleUploadProof() {
 
 async function handleDownloadTagihan() {
   if (!payment.value) return
+  if (discountPending.value) {
+    toast.warning('Download tagihan dibekukan sampai pengajuan diskon diproses admin.')
+    return
+  }
   const id = payment.value.id
   const toastId = toast.loading('Menyiapkan dokumen tagihan...')
   try {
@@ -304,14 +318,8 @@ async function handleDownloadTagihan() {
       responseType: 'blob',
       timeout: 180000,
     })
-    const blobUrl = window.URL.createObjectURL(data)
-    const a = document.createElement('a')
-    a.href = blobUrl
-    a.download = `tagihan_${id}.pdf`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000)
+    const filename = buildDownloadFilename('tagihan', payment.value.berita_acara?.nomor_agenda, id, 'pdf')
+    downloadBlob(data, filename)
     toast.success('Tagihan berhasil diunduh', { id: toastId })
   } catch {
     toast.error('Gagal mengunduh tagihan, silakan coba lagi', { id: toastId })
@@ -451,21 +459,26 @@ async function handleDownloadTagihan() {
 
           <div class="detail-sidebar">
             <Card title="Aksi Pembayaran">
+              <div v-if="discountPending" class="payment-frozen-note">
+                <Clock :size="16" />
+                <span>Pembayaran & download tagihan dibekukan sampai pengajuan diskon diproses admin.</span>
+              </div>
+
               <!-- Download tagihan button -->
-              <Button block variant="outline" @click="handleDownloadTagihan" style="margin-bottom: 10px;">
+              <Button block variant="outline" :disabled="discountPending" @click="handleDownloadTagihan" style="margin-bottom: 10px;">
                 <FileText :size="18" style="margin-right: 6px;" />
                 Download Tagihan (PDF)
               </Button>
 
               <!-- Upload proof button -->
-              <Button v-if="!payment.payment_proof || payment.status === 'rejected'" block variant="primary" @click="openUploadModal" style="margin-bottom: 10px;">
+              <Button v-if="!payment.payment_proof || payment.status === 'rejected'" block variant="primary" :disabled="discountPending" @click="openUploadModal" style="margin-bottom: 10px;">
                 <UploadCloud :size="18" style="margin-right: 6px;" />
                 {{ payment.status === 'rejected' ? 'Upload Ulang Bukti Pembayaran' : 'Upload Bukti Pembayaran' }}
               </Button>
 
               <!-- Discount request button -->
               <Button
-                v-if="payment.status !== 'approved' && (!payment.discount_request || discountStatus === 'rejected')"
+                v-if="payment.status !== 'approved' && !discountPending && (!payment.discount_request || discountStatus === 'rejected')"
                 block
                 variant="outline"
                 @click="openDiscountModal"
@@ -1202,6 +1215,20 @@ async function handleDownloadTagihan() {
 .form-select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
 .form-hint { font-size: 12px; color: #94a3b8; margin: 0; }
 
+.payment-frozen-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.payment-frozen-note svg { flex-shrink: 0; margin-top: 1px; }
 .discount-total-info { padding: 10px 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
 .discount-total-label { font-size: 13px; color: #374151; }
 .discount-total-value { font-size: 15px; font-weight: 700; color: #166534; }

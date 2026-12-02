@@ -9,6 +9,7 @@ import Modal from '../components/common/Modal.vue'
 import BeritaAcaraForm from '../components/user/BeritaAcaraForm.vue'
 import { beritaAcaraApi } from '../api/beritaAcara'
 import { uploadApi } from '../api/upload'
+import { clearSession } from '../utils/persist'
 import type { BeritaAcara } from '../types'
 import { toast } from 'vue-sonner'
 
@@ -66,6 +67,7 @@ async function doSubmit(data: { form_data: Record<string, any>; form_template_id
       fd.append('upload_akses', uploadAksesPath)
     }
     const ba = await beritaAcaraApi.create(fd)
+    clearSession('ba_create')
     created.value = ba
     if (sampleAnswer.value === 'sudah') {
       try {
@@ -115,7 +117,7 @@ async function doSubmit(data: { form_data: Record<string, any>; form_template_id
       </template>
 
       <Card v-else>
-        <BeritaAcaraForm @submit="handleSubmit" :loading="loading" />
+        <BeritaAcaraForm persist-key="ba_create" @submit="handleSubmit" :loading="loading" />
       </Card>
     </div>
 

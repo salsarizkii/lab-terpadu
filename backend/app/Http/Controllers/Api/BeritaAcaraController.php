@@ -194,8 +194,7 @@ class BeritaAcaraController extends Controller
 
     public function markSampleSubmitted($id)
     {
-        $beritaAcara = BeritaAcara::where('user_id', auth()->id())
-            ->findOrFail($id);
+        $beritaAcara = BeritaAcara::findOrFail($id);
 
         if ($beritaAcara->status === 'completed') {
             return response()->json([

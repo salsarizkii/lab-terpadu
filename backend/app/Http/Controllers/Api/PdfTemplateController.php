@@ -345,6 +345,10 @@ class PdfTemplateController extends Controller
     {
         $this->authorizeGenerate($type, $id);
 
+        if ($frozen = $this->tagihanFrozenResponse($type, $id)) {
+            return $frozen;
+        }
+
         $template = PdfTemplate::where('type', $type)->where('is_active', true)->first();
         if (!$template) {
             (new PdfTemplateSeeder())->run();
@@ -355,7 +359,7 @@ class PdfTemplateController extends Controller
         // dikirim tanpa render ulang agar download cepat.
         $cachePath = $this->cachePath($type, (int) $id, $template, 'pdf');
         if ($cachePath && is_file($cachePath) && filesize($cachePath) > 0) {
-            $filename = "{$type}_{$id}.pdf";
+            $filename = $this->documentFilename($type, $id, 'pdf');
             return response()->streamDownload(function () use ($cachePath) {
                 echo (string) file_get_contents($cachePath);
             }, $filename, [
@@ -377,7 +381,7 @@ class PdfTemplateController extends Controller
             if ($cachePath) {
                 @file_put_contents($cachePath, $docxPdf);
             }
-            $filename = "{$type}_{$id}.pdf";
+            $filename = $this->documentFilename($type, $id, 'pdf');
             return response()->streamDownload(function () use ($docxPdf) {
                 echo $docxPdf;
             }, $filename, [
@@ -391,7 +395,7 @@ class PdfTemplateController extends Controller
             @file_put_contents($cachePath, (string) $pdf->output());
         }
 
-        $filename = "{$type}_{$id}.pdf";
+        $filename = $this->documentFilename($type, $id, 'pdf');
         return $pdf->download($filename);
     }
 
@@ -446,6 +450,10 @@ class PdfTemplateController extends Controller
 
         $this->authorizeGenerate($type, $id);
 
+        if ($frozen = $this->tagihanFrozenResponse($type, $id)) {
+            return $frozen;
+        }
+
         $template = PdfTemplate::where('type', $type)->where('is_active', true)->first();
         if (!$template) {
             (new PdfTemplateSeeder())->run();
@@ -455,7 +463,7 @@ class PdfTemplateController extends Controller
         // Cache Word agar download berikutnya langsung jadi.
         $cachePath = $this->cachePath($type, (int) $id, $template, 'docx');
         if ($cachePath && is_file($cachePath) && filesize($cachePath) > 0) {
-            $filename = "{$type}_{$id}.docx";
+            $filename = $this->documentFilename($type, $id, 'docx');
             return response()->streamDownload(function () use ($cachePath) {
                 echo (string) file_get_contents($cachePath);
             }, $filename, [
@@ -479,12 +487,71 @@ class PdfTemplateController extends Controller
             @file_put_contents($cachePath, $docx);
         }
 
-        $filename = "{$type}_{$id}.docx";
+        $filename = $this->documentFilename($type, $id, 'docx');
         return response()->streamDownload(function () use ($docx) {
             echo $docx;
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         ]);
+    }
+
+    /**
+     * Berkas rekap analis yang diunggah analis (mentah) untuk kebutuhan merge di klien.
+     */
+    public function rekapBerkas($id)
+    {
+        $this->authorizeGenerate('rekap_analis', $id);
+
+        $beritaAcara = BeritaAcara::findOrFail($id);
+        if (!$beritaAcara->berkas_ulang) {
+            abort(404);
+        }
+
+        $path = storage_path('app/public/' . $beritaAcara->berkas_ulang);
+        if (!is_file($path)) {
+            abort(404);
+        }
+
+        return response()->file($path);
+    }
+
+    /**
+     * Berkas rekap analis dalam bentuk PDF (konversi .docx bila perlu) untuk digabung.
+     */
+    public function rekapBerkasPdf($id)
+    {
+        $this->authorizeGenerate('rekap_analis', $id);
+
+        $beritaAcara = BeritaAcara::findOrFail($id);
+        if (!$beritaAcara->berkas_ulang) {
+            abort(404);
+        }
+
+        $path = storage_path('app/public/' . $beritaAcara->berkas_ulang);
+        if (!is_file($path)) {
+            abort(404);
+        }
+
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        if ($ext === 'pdf') {
+            return response()->file($path, ['Content-Type' => 'application/pdf']);
+        }
+
+        if ($ext === 'docx') {
+            $pdf = DocxPdfService::convertDocxToPdf($path);
+            if ($pdf === null) {
+                return response()->json([
+                    'message' => 'Gagal mengonversi berkas rekap analis ke PDF',
+                ], 422);
+            }
+
+            return response($pdf, 200, ['Content-Type' => 'application/pdf']);
+        }
+
+        return response()->json([
+            'message' => 'Format berkas rekap analis tidak dapat digabung ke PDF',
+        ], 422);
     }
 
     private function getDummyData($type): array
@@ -640,6 +707,52 @@ class PdfTemplateController extends Controller
         }
 
         abort(403, 'Anda tidak memiliki akses ke dokumen ini');
+    }
+
+    /**
+     * Tagihan dibekukan selama pengajuan diskon masih menunggu keputusan admin.
+     */
+    private function tagihanFrozenResponse(string $type, $id): ?\Illuminate\Http\JsonResponse
+    {
+        if ($type !== 'tagihan') {
+            return null;
+        }
+
+        $payment = Payment::find($id);
+        if ($payment && $payment->discount_status === 'pending') {
+            return response()->json([
+                'message' => 'Download tagihan dibekukan sampai pengajuan diskon diproses admin.',
+            ], 423);
+        }
+
+        return null;
+    }
+
+    /**
+     * Nama file unduhan: {tipe}_{nomor_agenda}.{ext}. Fallback ke id bila belum ada nomor agenda.
+     */
+    private function documentFilename(string $type, $id, string $ext): string
+    {
+        $ba = null;
+        switch ($type) {
+            case 'tagihan':
+                $ba = Payment::with('beritaAcara')->find($id)?->beritaAcara;
+                break;
+            case 'sertifikat':
+                $ba = Certificate::with('beritaAcara')->find($id)?->beritaAcara;
+                break;
+            default:
+                $ba = BeritaAcara::find($id);
+        }
+
+        $suffix = $ba?->nomor_agenda ?: (string) $id;
+        $suffix = preg_replace('/[^A-Za-z0-9._-]+/', '_', (string) $suffix);
+        $suffix = trim((string) $suffix, '_');
+        if ($suffix === '') {
+            $suffix = (string) $id;
+        }
+
+        return "{$type}_{$suffix}.{$ext}";
     }
 
     private function getRealData($type, $id): array

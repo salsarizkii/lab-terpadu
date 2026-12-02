@@ -12,11 +12,13 @@ import CertificateDownload from '../components/user/CertificateDownload.vue'
 import ActivityTimeline from '../components/common/ActivityTimeline.vue'
 import UploadAksesView from '../components/common/UploadAksesView.vue'
 import DownloadMenu from '../components/common/DownloadMenu.vue'
+import SampleSubmissionCard from '../components/common/SampleSubmissionCard.vue'
 import { beritaAcaraApi } from '../api/beritaAcara'
 import { paymentApi } from '../api/payment'
 import { certificateApi } from '../api/certificate'
 import { formTemplateApi } from '../api/formTemplate'
 import type { BeritaAcara, FormField } from '../types'
+import { buildDownloadFilename, downloadBlob } from '../utils/download'
 import { toast } from 'vue-sonner'
 
 const route = useRoute()
@@ -66,46 +68,9 @@ const hasClickedPerbaiki = ref(false)
 const isRevision = computed(() => item.value?.status === 'revision')
 const showRevisionDetail = ref(false)
 const selectedRevision = ref<any>(null)
-const showSampleConfirm = ref(false)
-const sampleSubmitting = ref(false)
-const sampleAnswer = ref<'sudah' | 'belum' | null>(null)
-
-function formatSampleDate(iso?: string | null): string {
-  if (!iso) return '-'
-  return new Date(iso).toLocaleString('id-ID', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-function openSampleConfirm() {
-  sampleAnswer.value = null
-  showSampleConfirm.value = true
-}
-
-async function confirmSampleSubmitted() {
+function onSampleUpdated(updated: BeritaAcara) {
   if (!item.value) return
-  if (sampleAnswer.value === 'belum') {
-    showSampleConfirm.value = false
-    sampleAnswer.value = null
-    toast.warning('Jangan lupa update di sistem jika sudah menyerahkan sampel.')
-    return
-  }
-  sampleSubmitting.value = true
-  try {
-    item.value = await beritaAcaraApi.markSampleSubmitted(item.value.id)
-    const date = new Date(item.value.sample_submitted_at || '')
-    toast.success(`Sampel sudah diserahkan pada ${date.toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`)
-    showSampleConfirm.value = false
-    sampleAnswer.value = null
-  } catch (e: any) {
-    toast.error(e.response?.data?.message || 'Gagal memperbarui status penyerahan sampel')
-  } finally {
-    sampleSubmitting.value = false
-  }
+  item.value = { ...item.value, ...updated }
 }
 
 function getLabelForKey(key: string): string {
@@ -183,12 +148,7 @@ async function handleDiscount(data: any) {
 async function handleDownload(certificateId: number) {
   try {
     const blob = await certificateApi.download(certificateId)
-    const url = window.URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `sertifikat-${item.value?.judul_penelitian || certificateId}.pdf`
-    a.click()
-    window.URL.revokeObjectURL(url)
+    downloadBlob(blob, buildDownloadFilename('sertifikat', item.value?.nomor_agenda, certificateId, 'pdf'))
   } catch (e: any) {
     toast.error('Gagal mengunduh sertifikat')
   }
@@ -319,18 +279,7 @@ function getRevisionDiff(rev: any) {
 
         <div class="section">
           <Card title="Penyerahan Sampel">
-            <div v-if="item.sample_submitted" class="sample-status sample-status--done">
-              <div class="sample-status__title">Sampel sudah diserahkan pada {{ formatSampleDate(item.sample_submitted_at) }}</div>
-            </div>
-            <div v-else>
-              <div class="sample-status sample-status--pending">
-                <div class="sample-status__title">Sampel belum diserahkan</div>
-                <p class="sample-status__desc">Jangan lupa update di sistem jika sudah menyerahkan sampel.</p>
-              </div>
-              <div v-if="!isCompleted" class="action-group">
-                <Button @click="openSampleConfirm">Update Penyerahan Sampel</Button>
-              </div>
-            </div>
+            <SampleSubmissionCard :berita-acara="item" @updated="onSampleUpdated" />
           </Card>
         </div>
 
@@ -394,30 +343,6 @@ function getRevisionDiff(rev: any) {
             <CertificateDownload :certificate-id="item.certificate!.id" @download="handleDownload" />
           </Card>
         </div>
-
-        <Modal :show="showSampleConfirm" title="Konfirmasi Submit" size="sm" :closable="false">
-          <p class="sample-confirm-question">Apakah Anda yakin ingin menandai sampel sudah diserahkan?</p>
-          <div class="sample-question">
-            <p class="sample-question__label">
-              Apakah Anda sudah menyerahkan sampel?
-              <span class="sample-question__optional">(opsional)</span>
-            </p>
-            <div class="sample-question__options">
-              <label class="radio-option" :class="{ 'radio-option--active': sampleAnswer === 'sudah' }">
-                <input type="radio" value="sudah" v-model="sampleAnswer" />
-                <span>Sudah</span>
-              </label>
-              <label class="radio-option" :class="{ 'radio-option--active': sampleAnswer === 'belum' }">
-                <input type="radio" value="belum" v-model="sampleAnswer" />
-                <span>Belum</span>
-              </label>
-            </div>
-          </div>
-          <template #footer>
-            <Button variant="outline" @click="showSampleConfirm = false">Batal</Button>
-            <Button variant="success" :loading="sampleSubmitting" @click="confirmSampleSubmitted">Ya, Submit</Button>
-          </template>
-        </Modal>
 
         <Modal :show="showDiscountModal" title="Ajukan Diskon" @close="showDiscountModal = false">
           <DiscountRequest v-if="item.payment" :payment="item.payment" @submit="handleDiscount" />

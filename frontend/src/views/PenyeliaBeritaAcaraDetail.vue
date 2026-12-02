@@ -8,6 +8,7 @@ import SkeletonDetail from '../components/common/SkeletonDetail.vue'
 import Button from '../components/common/Button.vue'
 import BeritaAcaraDetailView from '../components/admin/BeritaAcaraDetailView.vue'
 import ActivityTimeline from '../components/common/ActivityTimeline.vue'
+import SampleSubmissionCard from '../components/common/SampleSubmissionCard.vue'
 import VerificationPanel from '../components/admin/VerificationPanel.vue'
 import { verificationApi } from '../api/verification'
 import type { BeritaAcara } from '../types'
@@ -58,6 +59,11 @@ async function handleVerify(data: { status: string; sample_answer?: 'sudah' | 'b
   }
 }
 
+function onSampleUpdated(updated: BeritaAcara) {
+  if (!item.value) return
+  item.value = { ...item.value, ...updated }
+}
+
 async function handleRevision(note: string) {
   if (!item.value) return
   saving.value = true
@@ -93,6 +99,10 @@ async function handleRevision(note: string) {
           <div class="detail-main">
             <Card title="Data Berita Acara">
               <BeritaAcaraDetailView :berita-acara="item" />
+            </Card>
+
+            <Card title="Penyerahan Sampel" style="margin-top: 24px;">
+              <SampleSubmissionCard :berita-acara="item" @updated="onSampleUpdated" />
             </Card>
 
             <Card title="Riwayat Aktivitas" style="margin-top: 24px;">

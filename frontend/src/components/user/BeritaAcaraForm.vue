@@ -11,9 +11,11 @@ import { toast } from 'vue-sonner'
 const props = withDefaults(defineProps<{
   initialData?: Record<string, any> | null
   loading?: boolean
+  persistKey?: string
 }>(), {
   initialData: null,
   loading: false,
+  persistKey: undefined,
 })
 
 const emit = defineEmits<{
@@ -109,6 +111,7 @@ function handleSubmit() {
           ref="dynamicFormRef"
           :fields="templateFields"
           :initial-data="initialData || undefined"
+          :persist-key="persistKey"
           @update:values="handleValuesUpdate"
         />
       </div>

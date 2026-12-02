@@ -10,6 +10,7 @@ import { beritaAcaraApi } from '../api/beritaAcara'
 import { formTemplateApi } from '../api/formTemplate'
 import { instrumentPriceApi } from '../api/instrumentPrice'
 import { uploadApi } from '../api/upload'
+import { clearSession } from '../utils/persist'
 import type { BeritaAcara, FormField } from '../types'
 import { toast } from 'vue-sonner'
 
@@ -132,6 +133,7 @@ async function handleSubmit() {
       fd.append('upload_akses', uploadAksesPath)
     }
     await beritaAcaraApi.update(item.value.id, fd)
+    clearSession(`ba_edit_${item.value.id}`)
     localStorage.removeItem(`ba_perbaiki_${item.value.id}`)
     toast.success('Berita acara berhasil diperbarui')
     router.push(`/user/berita-acara/${item.value.id}`)
@@ -180,6 +182,7 @@ async function handleSubmit() {
                 ref="dynamicFormRef"
                 :fields="templateFields"
                 :initial-data="item.form_data || undefined"
+                :persist-key="`ba_edit_${item.id}`"
                 @update:values="handleValuesUpdate"
               />
             </div>

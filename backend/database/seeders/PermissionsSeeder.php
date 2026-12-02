@@ -19,6 +19,7 @@ class PermissionsSeeder extends Seeder
             ['name' => 'berita_acara_assign', 'display_name' => 'Menugaskan Analis', 'group' => 'Berita Acara'],
             ['name' => 'berita_acara_riwayat_personal', 'display_name' => 'Personal Riwayat Berita Acara', 'group' => 'Berita Acara'],
             ['name' => 'berita_acara_riwayat_semua', 'display_name' => 'Riwayat Seluruh Berita Acara', 'group' => 'Berita Acara'],
+            ['name' => 'penyerahan_sample', 'display_name' => 'Penyerahan Sampel', 'group' => 'Berita Acara'],
 
             // Payment
             ['name' => 'payment_upload', 'display_name' => 'Upload Bukti Bayar', 'group' => 'Pembayaran'],

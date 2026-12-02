@@ -32,9 +32,16 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'api_token',
+        'roleModel',
     ];
 
     protected $appends = ['permissions'];
+
+    /**
+     * Selalu eager-load role + permission agar atribut `permissions` tidak
+     * memicu N+1 query saat user di-serialize (list, relasi, activity log, dll).
+     */
+    protected $with = ['roleModel.permissions'];
 
     protected function casts(): array
     {

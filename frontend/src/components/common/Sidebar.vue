@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useAuthStore } from '../../stores/authStore'
+import { useNotificationStore } from '../../stores/notificationStore'
 import { useRoute } from 'vue-router'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import {
   LayoutDashboard,
   FileText,
@@ -16,16 +17,46 @@ import {
 } from '@lucide/vue'
 
 const auth = useAuthStore()
+const notif = useNotificationStore()
 const route = useRoute()
+
+type MenuBadgeKey = 'berita_acara' | 'pembayaran' | 'hasil_pengujian' | 'diskon' | 'pengguna' | 'sertifikat'
+interface MenuItem {
+  label: string
+  path: string
+  icon: any
+  badgeKey?: MenuBadgeKey
+}
+
+let refreshTimer: ReturnType<typeof setInterval> | null = null
+
+function refreshCounts() {
+  notif.fetchCounts(auth.isSuperAdminAccount ? auth.effectiveRole : null)
+}
 
 onMounted(() => {
   if (!auth.user) {
     auth.initFromStorage()
   }
+  refreshCounts()
+  refreshTimer = setInterval(refreshCounts, 60000)
+  window.addEventListener('focus', refreshCounts)
 })
 
-const menuItems = computed(() => {
-  const items: Array<{ label: string; path: string; icon: any }> = []
+onBeforeUnmount(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
+  window.removeEventListener('focus', refreshCounts)
+})
+
+watch(() => route.path, refreshCounts)
+watch(() => auth.effectiveRole, refreshCounts)
+
+function formatBadge(value: number): string {
+  return value > 99 ? '99+' : String(value)
+}
+
+const menuItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = []
 
   const canAdminBa = auth.hasPermission('berita_acara_riwayat_semua') || auth.hasPermission('berita_acara_verify') || auth.hasPermission('berita_acara_assign')
 
@@ -50,31 +81,31 @@ const menuItems = computed(() => {
       auth.effectiveRole === 'penyelia' ? '/penyelia/berita-acara'
       : auth.effectiveRole === 'manager_teknis' ? '/manager-teknis/berita-acara'
       : '/admin/berita-acara'
-    items.push({ label: 'Berita Acara', path: baPath, icon: FileText })
+    items.push({ label: 'Berita Acara', path: baPath, icon: FileText, badgeKey: 'berita_acara' })
   } else if (auth.hasPermission('berita_acara_create') || auth.hasPermission('berita_acara_riwayat_personal')) {
-    items.push({ label: 'Berita Acara', path: '/user/berita-acara', icon: FileText })
+    items.push({ label: 'Berita Acara', path: '/user/berita-acara', icon: FileText, badgeKey: 'berita_acara' })
   }
 
   // Pembayaran
   if (auth.hasPermission('payment_riwayat_semua') || auth.hasPermission('payment_upload') || auth.hasPermission('payment_discount') || auth.hasPermission('payment_riwayat_personal')) {
     const payPath = auth.hasPermission('payment_riwayat_semua') ? '/admin/payments' : '/user/payments'
-    items.push({ label: 'Pembayaran', path: payPath, icon: CreditCard })
+    items.push({ label: 'Pembayaran', path: payPath, icon: CreditCard, badgeKey: 'pembayaran' })
   }
 
   // Hasil Pengujian
   if (auth.hasPermission('hasil_pengujian_rekap') || auth.hasPermission('hasil_pengujian_riwayat_semua') || auth.hasPermission('hasil_pengujian_riwayat_personal')) {
     const samplePath = auth.hasPermission('hasil_pengujian_riwayat_semua') ? '/admin/samples' : (auth.hasPermission('hasil_pengujian_rekap') ? '/analyst/samples' : '/user/samples')
-    items.push({ label: 'Hasil Pengujian', path: samplePath, icon: FlaskConical })
+    items.push({ label: 'Hasil Pengujian', path: samplePath, icon: FlaskConical, badgeKey: 'hasil_pengujian' })
   }
 
   // Sertifikat
   if (auth.hasPermission('certificate_view') || auth.hasPermission('certificate_download')) {
-    items.push({ label: 'Sertifikat', path: '/user/certificates', icon: Award })
+    items.push({ label: 'Sertifikat', path: '/user/certificates', icon: Award, badgeKey: 'sertifikat' })
   }
 
   // Diskon
   if (auth.hasPermission('discount_verifikasi') || auth.hasPermission('discount_riwayat_semua')) {
-    items.push({ label: 'Ajuan Diskon', path: '/admin/discounts', icon: BadgePercent })
+    items.push({ label: 'Ajuan Diskon', path: '/admin/discounts', icon: BadgePercent, badgeKey: 'diskon' })
   }
 
   // Kelola Form
@@ -89,7 +120,7 @@ const menuItems = computed(() => {
 
   // Kelola Pengguna
   if (auth.hasPermission('user_view')) {
-    items.push({ label: 'Kelola Pengguna', path: '/admin/users', icon: Users })
+    items.push({ label: 'Kelola Pengguna', path: '/admin/users', icon: Users, badgeKey: 'pengguna' })
   }
 
   // Log Aktivitas
@@ -119,6 +150,10 @@ function isItemActive(path: string): boolean {
       >
         <component :is="item.icon" class="sidebar__icon" :size="20" />
         <span class="sidebar__label">{{ item.label }}</span>
+        <span
+          v-if="item.badgeKey && notif.counts[item.badgeKey] > 0"
+          class="sidebar__badge"
+        >{{ formatBadge(notif.counts[item.badgeKey]) }}</span>
       </router-link>
     </nav>
     <div class="sidebar__footer">
@@ -184,6 +219,21 @@ function isItemActive(path: string): boolean {
 .sidebar__label {
   line-height: 1;
 }
+.sidebar__badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
 .sidebar__footer {
   padding: 16px 20px;
   border-top: 1px solid var(--color-border-light, #f1f5f9);
@@ -204,6 +254,14 @@ function isItemActive(path: string): boolean {
   .sidebar__item {
     justify-content: center;
     padding: 10px;
+  }
+  .sidebar__badge {
+    margin-left: 2px;
+    min-width: 18px;
+    height: 18px;
+    line-height: 18px;
+    font-size: 10px;
+    padding: 0 4px;
   }
   .sidebar__version {
     display: none;

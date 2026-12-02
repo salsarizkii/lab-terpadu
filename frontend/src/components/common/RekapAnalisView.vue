@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { Download } from '@lucide/vue'
 import Badge from './Badge.vue'
+import Button from './Button.vue'
+import { downloadRekapAnalis } from '../../utils/rekapDownload'
 import type { BeritaAcara } from '../../types'
+import { toast } from 'vue-sonner'
 
 const props = defineProps<{
   beritaAcara: BeritaAcara
@@ -9,6 +13,20 @@ const props = defineProps<{
 
 function formatPrice(val: number | string) {
   return new Intl.NumberFormat('id-ID').format(Math.round(Number(val) || 0))
+}
+
+const downloadingRekap = ref(false)
+
+async function handleDownloadRekap() {
+  downloadingRekap.value = true
+  try {
+    await downloadRekapAnalis(props.beritaAcara, 'pdf')
+    toast.success('Rekap analis berhasil diunduh')
+  } catch {
+    toast.error('Gagal mengunduh rekap analis')
+  } finally {
+    downloadingRekap.value = false
+  }
 }
 
 const rekapEntries = computed(() => {
@@ -64,6 +82,13 @@ const rekapEntries = computed(() => {
       <span class="rekap-value">{{ beritaAcara.keterangan }}</span>
     </div>
 
+    <div class="rekap-download-row">
+      <Button size="sm" :loading="downloadingRekap" @click="handleDownloadRekap">
+        <Download :size="14" />
+        Download Rekap Analis
+      </Button>
+    </div>
+
     <div class="rekap-section">
       <h4 class="rekap-section-title">Pembayaran</h4>
       <div class="rekap-info-row">
@@ -87,6 +112,7 @@ const rekapEntries = computed(() => {
 .rekap-label { font-size: 13px; font-weight: 600; color: #475569; }
 .rekap-value { font-size: 13px; color: #1e293b; text-align: right; word-break: break-word; }
 .rekap-value--bold { font-weight: 700; }
+.rekap-download-row { margin-top: 8px; }
 .rekap-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
 .rekap-section-title { font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 8px; }
 .rekap-table { width: 100%; border-collapse: collapse; font-size: 13px; }

@@ -53,6 +53,7 @@ class DatabaseSeeder extends Seeder
             'payment_confirm',
             'payment_riwayat_personal',
             'payment_riwayat_semua',
+            'penyerahan_sample',
         ])->pluck('id'));
 
         // Analyst
@@ -93,6 +94,7 @@ class DatabaseSeeder extends Seeder
             'discount_riwayat_personal',
             'certificate_view',
             'certificate_download',
+            'penyerahan_sample',
         ])->pluck('id'));
 
         // Penyelia (Supervisor)
@@ -113,6 +115,7 @@ class DatabaseSeeder extends Seeder
             'hasil_pengujian_rekap',
             'hasil_pengujian_riwayat_personal',
             'hasil_pengujian_riwayat_semua',
+            'penyerahan_sample',
         ])->pluck('id'));
 
         // Manager Teknis (Technical Manager)
