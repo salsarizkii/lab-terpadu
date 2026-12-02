@@ -88,6 +88,140 @@ class ExportController extends Controller
             ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
     }
 
+    /**
+     * Agregasi kolom petugas per role (admin, penyelia, analis, manager teknis) dari export pesanan menjadi data grafik dashboard.
+     */
+    public function pesananCharts()
+    {
+        $beritaAcaras = $this->loadBeritaAcaras();
+        $baById = $beritaAcaras->keyBy('id');
+        $rows = $this->pesananRows($beritaAcaras);
+        $headers = array_shift($rows);
+        $total = count($rows);
+        $roleColumns = ['Admin Verifikator', 'Penyelia', 'Analis', 'Manager Teknis'];
+        $dateColumns = [
+            'Admin Verifikator' => 'Tanggal Verifikasi Admin',
+            'Penyelia' => 'Tanggal Verifikasi Penyelia',
+            'Analis' => 'Tanggal Rekap Analis',
+            'Manager Teknis' => 'Tanggal Verifikasi Manager',
+        ];
+        $charts = [];
+
+        foreach ($headers as $i => $label) {
+            if (!in_array($label, $roleColumns, true)) {
+                continue;
+            }
+
+            $values = array_map(fn ($r) => trim((string) ($r[$i] ?? '')), $rows);
+            $filled = array_values(array_filter($values, fn ($v) => $v !== ''));
+            $empty = $total - count($filled);
+
+            if (!$filled) {
+                $charts[] = ['label' => $label, 'type' => 'empty', 'total' => $total, 'empty' => $empty, 'data' => []];
+                continue;
+            }
+
+            $isDate = count(array_filter($filled, fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}|^\d{2}[\/-]\d{2}[\/-]\d{4}/', $v))) === count($filled);
+            $isNumber = !$isDate && count(array_filter($filled, fn ($v) => is_numeric($v))) === count($filled);
+
+            if ($isDate) {
+                $byMonth = [];
+                foreach ($filled as $v) {
+                    try {
+                        $key = Carbon::parse(str_replace('/', '-', $v))->format('Y-m');
+                    } catch (\Throwable $e) {
+                        continue;
+                    }
+                    $byMonth[$key] = ($byMonth[$key] ?? 0) + 1;
+                }
+                ksort($byMonth);
+                $data = [];
+                foreach ($byMonth as $k => $c) {
+                    $data[] = ['label' => $k, 'value' => $c];
+                }
+                $charts[] = ['label' => $label, 'type' => 'timeline', 'total' => $total, 'empty' => $empty, 'data' => $data];
+            } elseif ($isNumber) {
+                $nums = array_map('floatval', $filled);
+                $charts[] = [
+                    'label' => $label, 'type' => 'numeric', 'total' => $total, 'empty' => $empty,
+                    'summary' => ['sum' => array_sum($nums), 'avg' => array_sum($nums) / count($nums), 'min' => min($nums), 'max' => max($nums)],
+                    'data' => $this->histogram($nums),
+                ];
+            } else {
+                $counts = [];
+                $items = [];
+                $dateLabel = $dateColumns[$label] ?? null;
+                $dateIdx = $dateLabel !== null ? array_search($dateLabel, $headers, true) : false;
+                $idx = fn (string $h) => array_search($h, $headers, true);
+                $iAgenda = $idx('Nomor Agenda');
+                $iNama = $idx('Nama Pemohon');
+                $iJudul = $idx('Judul (tema) Penelitian');
+                $iStatus = $idx('Status');
+                $iId = $idx('ID');
+
+                foreach ($rows as $r => $row) {
+                    $v = $values[$r];
+                    if ($v === '') {
+                        continue;
+                    }
+                    foreach ((str_contains($v, '(tgl assign') ? preg_split('/(?<=\)), /u', $v) : explode(', ', $v)) as $part) {
+                        $assign = preg_match('/\(tgl assign: (.*)\)$/u', $part, $m) ? $m[1] : '';
+                        $name = trim((string) preg_replace('/ \(tgl assign:.*\)$/u', '', trim($part)));
+                        if ($name === '') {
+                            continue;
+                        }
+                        $counts[$name] = ($counts[$name] ?? 0) + 1;
+                        $ba = $iId !== false ? $baById->get($row[$iId]) : null;
+                        $items[$name][] = [
+                            'nomor_agenda' => $iAgenda !== false ? (string) ($row[$iAgenda] ?? '') : '',
+                            'pemohon' => $iNama !== false ? (string) ($row[$iNama] ?? '') : '',
+                            'judul' => $iJudul !== false ? mb_strimwidth((string) ($row[$iJudul] ?? ''), 0, 80, '…') : '',
+                            'status' => $iStatus !== false ? (string) ($row[$iStatus] ?? '') : '',
+                            'email' => (string) ($ba?->user?->email ?? $ba?->email ?? ''),
+                            'telp' => (string) ($ba?->user?->phone ?? $ba?->telp_hp ?? ''),
+                            'instansi' => (string) ($ba?->prodi_fakultas_instansi ?? ''),
+                            'tgl_masuk' => $this->fmt($ba?->created_at),
+                            'tgl_assign' => $assign,
+                            'tgl_proses' => $dateIdx !== false ? (string) ($row[$dateIdx] ?? '') : '',
+                        ];
+                    }
+                }
+                arsort($counts);
+                $distinct = count($counts);
+                $data = [];
+                foreach (array_slice($counts, 0, 10, true) as $k => $c) {
+                    $data[] = ['label' => mb_strimwidth((string) $k, 0, 40, '…'), 'value' => $c, 'items' => $items[$k] ?? []];
+                }
+                $charts[] = ['label' => $label, 'type' => 'category', 'total' => $total, 'empty' => $empty, 'distinct' => $distinct, 'data' => $data];
+            }
+        }
+
+        return response()->json(['total' => $total, 'charts' => $charts]);
+    }
+
+    private function histogram(array $nums): array
+    {
+        $min = min($nums);
+        $max = max($nums);
+
+        if ($min == $max) {
+            return [['label' => (string) $min, 'value' => count($nums)]];
+        }
+
+        $bins = min(6, count(array_unique($nums)));
+        $step = ($max - $min) / $bins;
+        $out = [];
+        for ($b = 0; $b < $bins; $b++) {
+            $out[$b] = ['label' => number_format($min + $b * $step, 0, ',', '.') . '–' . number_format($min + ($b + 1) * $step, 0, ',', '.'), 'value' => 0];
+        }
+        foreach ($nums as $n) {
+            $idx = min($bins - 1, (int) floor(($n - $min) / $step));
+            $out[$idx]['value']++;
+        }
+
+        return $out;
+    }
+
     private function loadBeritaAcaras()
     {
         return BeritaAcara::with([

@@ -7,7 +7,8 @@ import Card from '../components/common/Card.vue'
 import Button from '../components/common/Button.vue'
 import SkeletonStats from '../components/common/SkeletonStats.vue'
 import SkeletonCard from '../components/common/SkeletonCard.vue'
-import { adminApi } from '../api/admin'
+import PesananChart from '../components/common/PesananChart.vue'
+import { adminApi, type PesananChart as PesananChartData } from '../api/admin'
 import { useAuthStore } from '../stores/authStore'
 import type { BeritaAcara } from '../types'
 
@@ -15,6 +16,8 @@ const router = useRouter()
 const auth = useAuthStore()
 const items = ref<BeritaAcara[]>([])
 const loading = ref(true)
+const charts = ref<PesananChartData[]>([])
+const chartsTotal = ref(0)
 const exporting = ref<'database' | 'pesanan' | null>(null)
 
 const canExportDatabase = computed(
@@ -28,6 +31,15 @@ onMounted(async () => {
   } catch {
   } finally {
     loading.value = false
+  }
+  if (canExportPesanan.value) {
+    try {
+      const res = await adminApi.getPesananCharts()
+      charts.value = res.charts
+      chartsTotal.value = res.total
+    } catch {
+      toast.error('Gagal memuat grafik pesanan')
+    }
   }
 })
 
@@ -121,6 +133,15 @@ async function handleExportPesanan() {
             </div>
           </div>
         </Card>
+
+        <section v-if="charts.length" class="charts-section">
+          <h2>Rekap Pesanan per Role <small>({{ chartsTotal }} pesanan)</small></h2>
+          <div class="charts-grid">
+            <Card v-for="c in charts" :key="c.label">
+              <PesananChart :chart="c" />
+            </Card>
+          </div>
+        </section>
       </template>
     </div>
   </AppLayout>
@@ -140,4 +161,8 @@ async function handleExportPesanan() {
 .ba-mini-title { font-weight: 500; color: #1e293b; }
 .ba-mini-user { font-size: 13px; color: #64748b; }
 
+.charts-section { margin-top: 28px; }
+.charts-section h2 { font-size: 18px; font-weight: 700; color: #1e293b; margin: 0 0 14px; }
+.charts-section h2 small { font-size: 13px; font-weight: 400; color: #64748b; }
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 </style>

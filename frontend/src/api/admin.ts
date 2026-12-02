@@ -1,6 +1,30 @@
 import api from './axios'
 import type { BeritaAcara, Payment, Sample, User, SystemActivityLog } from '../types'
 
+export interface PesananChartItem {
+  nomor_agenda: string
+  pemohon: string
+  judul: string
+  status: string
+  email: string
+  telp: string
+  instansi: string
+  tgl_masuk: string
+  tgl_assign: string
+  tgl_proses: string
+}
+export interface PesananChartPoint { label: string; value: number; items?: PesananChartItem[] }
+export interface PesananChart {
+  label: string
+  type: 'category' | 'timeline' | 'numeric' | 'empty'
+  total: number
+  empty: number
+  distinct?: number
+  summary?: { sum: number; avg: number; min: number; max: number }
+  data: PesananChartPoint[]
+}
+export interface PesananChartsResponse { total: number; charts: PesananChart[] }
+
 export const adminApi = {
   async getBeritaAcara(params?: Record<string, any>): Promise<BeritaAcara[]> {
     const { data } = await api.get<BeritaAcara[]>('/admin/berita-acara', { params })
@@ -190,6 +214,11 @@ export const adminApi = {
     const { data } = await api.get<Blob>('/admin/export/database', {
       responseType: 'blob',
     })
+    return data
+  },
+
+  async getPesananCharts(): Promise<PesananChartsResponse> {
+    const { data } = await api.get<PesananChartsResponse>('/admin/export/pesanan-charts')
     return data
   },
 

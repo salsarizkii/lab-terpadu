@@ -149,6 +149,8 @@ Route::middleware('api.token')->group(function () {
             ->middleware('permission:berita_acara_riwayat_semua,user_view');
         Route::get('/export/pesanan', [ExportController::class, 'pesanan'])
             ->middleware('permission:berita_acara_riwayat_semua');
+        Route::get('/export/pesanan-charts', [ExportController::class, 'pesananCharts'])
+            ->middleware('permission:berita_acara_riwayat_semua');
 
         Route::apiResource('/form-templates', FormTemplateController::class)
             ->middleware('permission:form_manage_berita_acara');
