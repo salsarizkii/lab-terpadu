@@ -6,6 +6,38 @@ use Illuminate\Database\Eloquent\Model;
 
 class BeritaAcara extends Model
 {
+    /** ID yang PDF-nya perlu dibuat ulang setelah request ini selesai */
+    private static array $pdfQueue = [];
+
+    protected static function booted(): void
+    {
+        static::saved(function (BeritaAcara $ba) {
+            if (app()->runningInConsole() || isset(self::$pdfQueue[$ba->id])) {
+                return;
+            }
+            self::$pdfQueue[$ba->id] = true;
+
+            // Setelah respons terkirim (semua perubahan sudah tersimpan), render di proses terpisah
+            app()->terminating(function () use ($ba) {
+                if (!isset(self::$pdfQueue[$ba->id])) {
+                    return;
+                }
+                unset(self::$pdfQueue[$ba->id]);
+                self::prewarmPdf($ba->id);
+            });
+        });
+    }
+
+    public static function prewarmPdf(int $id): void
+    {
+        $php = (new \Symfony\Component\Process\PhpExecutableFinder())->find(false) ?: 'php';
+        $cmd = '"' . $php . '" "' . base_path('artisan') . '" pdf:prewarm ' . $id;
+
+        pclose(popen(PHP_OS_FAMILY === 'Windows'
+            ? 'start /B "" ' . $cmd . ' > NUL 2>&1'
+            : $cmd . ' > /dev/null 2>&1 &', 'r'));
+    }
+
     protected $fillable = [
         'user_id',
         'status',

@@ -115,6 +115,7 @@ frontend/src/
 | `/user/payments` | UserPayment | yes | `payment_upload` / `payment_discount,payment_riwayat_personal` |
 | `/user/payments/:id` | UserPaymentDetail | yes | `payment_upload` / `payment_discount,payment_riwayat_personal` |
 | `/user/samples` | UserSamples | yes | `hasil_pengujian_riwayat_personal` |
+| `/user/samples/:id` | UserSampleRekap (rekap + preview/download file) | yes | `hasil_pengujian_riwayat_personal` |
 | `/user/certificates` | UserCertificate | yes | `certificate_view` / `certificate_download` |
 | `/admin/dashboard` | AdminDashboard | yes | `dashboard` |
 | `/admin/berita-acara` | AdminBeritaAcara | yes | `berita_acara_riwayat_semua` / `berita_acara_riwayat_personal,berita_acara_verify,berita_acara_assign,berita_acara_create` |
@@ -195,9 +196,9 @@ Semua module pakai shared Axios instance (`api/axios.ts`):
 | admin.ts | `updateStatus(id, payload)` | `PUT /admin/berita-acara/:id/status` | Approve/reject/revision |
 | admin.ts | `assignAnalyst(id, analystId)` | `PUT /admin/berita-acara/:id/assign-analyst` | Assign analyst |
 | admin.ts | `assignPenyelia(id, penyeliaIds)` | `PUT /admin/berita-acara/:id/assign-penyelia` | Assign penyelia |
-| admin.ts | `assignManagerTeknis(id, managerTeknisIds)` | `PUT /admin/berita-acara/:id/assign-manager-teknis` | Assign manager teknis |
 | admin.ts | `getPenyelias()` | `GET /admin/penyelia` | List penyelia users |
 | admin.ts | `getManagerTeknis()` | `GET /admin/manager-teknis` | List manager teknis users |
+| analyst.ts | `getManagerTeknis()` | `GET /analyst/manager-teknis` | Pilihan manager teknis di form rekap (dikirim sebagai `manager_teknis_ids` saat simpan rekap) |
 | admin.ts | `checkNomorAgenda(nomor, ignoreId)` | `GET /admin/berita-acara/check-nomor-agenda` | Cek ketersediaan nomor agenda |
 | admin.ts | `getPayments(params?)` | `GET /admin/payments` | List payments |
 | admin.ts | `confirmPayment(id, payload)` | `PUT /admin/payments/:id/confirm` | Confirm payment |

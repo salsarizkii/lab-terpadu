@@ -83,6 +83,8 @@ async function selectType(type: CardType) {
       options: f.options,
       is_required: f.is_required,
       locked: f.locked,
+      min_digits: f.min_digits,
+      max_digits: f.max_digits,
     }))
 
     const instrumentOptions: FormField['options'] = instruments.length > 0
@@ -158,6 +160,8 @@ async function saveFields() {
         options: f.options,
         is_required: f.is_required,
         locked: f.locked || false,
+        min_digits: f.type === 'phone' ? f.min_digits || null : null,
+        max_digits: f.type === 'phone' ? f.max_digits || null : null,
       })),
     })
     toast.success('Form berhasil disimpan')

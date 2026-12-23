@@ -58,6 +58,8 @@ class BeritaAcaraController extends Controller
             $validated['form_data'] = json_decode($validated['form_data'], true);
         }
 
+        $this->validatePhoneFields($validated['form_data'] ?? null, $validated['form_template_id'] ?? null);
+
         // Extract judul_penelitian from form_data if not set directly
         if (empty($validated['judul_penelitian']) && !empty($validated['form_data']) && !empty($validated['form_template_id'])) {
             $validated['judul_penelitian'] = $this->extractJudulPenelitian($validated['form_data'], $validated['form_template_id']);
@@ -134,6 +136,8 @@ class BeritaAcaraController extends Controller
         if (isset($validated['form_data']) && is_string($validated['form_data'])) {
             $validated['form_data'] = json_decode($validated['form_data'], true);
         }
+
+        $this->validatePhoneFields($validated['form_data'] ?? null, $validated['form_template_id'] ?? $beritaAcara->form_template_id);
 
         // Extract judul_penelitian from form_data if not set directly
         if (empty($validated['judul_penelitian']) && !empty($validated['form_data'])) {
@@ -227,5 +231,34 @@ class BeritaAcaraController extends Controller
             });
 
         return response()->json($query->orderByDesc('created_at')->get());
+    }
+
+    /**
+     * Field bertipe telepon hanya boleh angka (boleh diawali +),
+     * dengan jumlah digit sesuai pengaturan di Kelola Form.
+     */
+    private function validatePhoneFields(?array $formData, $templateId): void
+    {
+        if (empty($formData) || empty($templateId)) {
+            return;
+        }
+
+        $fields = \App\Models\FormField::where('form_template_id', $templateId)->where('type', 'phone')->get();
+
+        foreach ($fields as $field) {
+            $value = trim((string) ($formData["field_{$field->id}"] ?? ''));
+            if ($value === '') {
+                continue;
+            }
+
+            $min = $field->min_digits ?? 10;
+            $max = $field->max_digits ?? max(15, $min);
+
+            if (!preg_match('/^\+?[0-9]+$/', $value) || strlen(ltrim($value, '+')) < $min || strlen(ltrim($value, '+')) > $max) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'form_data' => "{$field->label} harus berupa angka {$min}-{$max} digit.",
+                ]);
+            }
+        }
     }
 }

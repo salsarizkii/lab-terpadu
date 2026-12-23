@@ -20,7 +20,7 @@ class AnalystController extends Controller
         $user = auth()->user();
         $query = BeritaAcara::query();
         if ($withRelations) {
-            $query->with(['user', 'analysts', 'revisions', 'payment', 'samples', 'certificate', 'pengujians', 'activityLogs.user']);
+            $query->with(['user', 'analysts', 'managerTeknis', 'revisions', 'payment', 'samples', 'certificate', 'pengujians', 'activityLogs.user']);
         }
         if (!auth()->user()->hasPermission('berita_acara_riwayat_semua')) {
             $query->whereHas('analysts', function ($q) use ($user) {
@@ -30,6 +30,13 @@ class AnalystController extends Controller
                 ->whereIn('status', ['penyelia_verified', 'rekap_ready']);
         }
         return $query->findOrFail($id);
+    }
+
+    public function listManagerTeknis()
+    {
+        return response()->json(
+            \App\Models\User::where('role', 'manager_teknis')->orderBy('name')->get(['id', 'name', 'email'])
+        );
     }
 
     public function listFormulas()
@@ -183,7 +190,18 @@ class AnalystController extends Controller
             'custom_items.*.name' => 'required|string|max:200',
             'custom_items.*.amount' => 'required|numeric|min:0',
             'keterangan' => 'nullable|string|max:1000',
+            'manager_teknis_ids' => 'nullable|array',
+            'manager_teknis_ids.*' => 'integer|exists:users,id',
         ]);
+
+        // Manager teknis ditugaskan oleh analis saat mengirim rekap
+        $managerIds = \App\Models\User::whereIn('id', $validated['manager_teknis_ids'] ?? [])
+            ->where('role', 'manager_teknis')
+            ->pluck('id');
+
+        if ($managerIds->isEmpty() && !$beritaAcara->managerTeknis()->exists()) {
+            return response()->json(['message' => 'Pilih manager teknis terlebih dahulu'], 422);
+        }
 
         $data = json_decode($validated['rekap_analis_data'], true);
         if (!is_array($data) || empty($data)) {
@@ -227,6 +245,15 @@ class AnalystController extends Controller
         }
 
         ActivityLogService::log($beritaAcara->id, 'rekap_saved', 'Menyimpan rekap analis');
+
+        if ($managerIds->isNotEmpty()) {
+            $changes = $beritaAcara->managerTeknis()->sync($managerIds);
+            if ($changes['attached'] || $changes['detached']) {
+                $beritaAcara->touch();
+                $names = \App\Models\User::whereIn('id', $managerIds)->pluck('name')->implode(', ');
+                ActivityLogService::log($beritaAcara->id, 'manager_teknis_assigned', 'Menugaskan manager teknis: ' . $names);
+            }
+        }
 
         // Update all related samples status to 'taken'
         $existingSamples = Sample::where('berita_acara_id', $beritaAcara->id)

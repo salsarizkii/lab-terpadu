@@ -77,7 +77,7 @@ function handleSubmit() {
   if (!result.valid) {
     const names = result.missingFields.slice(0, 3).join(', ')
     const extra = result.missingFields.length > 3 ? ` dan ${result.missingFields.length - 3} lainnya` : ''
-    toast.error(`Wajib diisi: ${names}${extra}`)
+    toast.error(names ? `Wajib diisi: ${names}${extra}` : result.invalidMessage!)
     if (result.firstErrorField) {
       setTimeout(() => scrollToField(result.firstErrorField!), 100)
     }

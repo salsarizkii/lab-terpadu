@@ -126,7 +126,6 @@ backend/
 | GET | `api/admin/berita-acara/check-nomor-agenda` | AdminController@checkNomorAgenda | Cek ketersediaan nomor agenda (`nomor`, opsional `ignore_id`) |
 | PUT | `api/admin/berita-acara/{id}/assign-analyst` | AdminBeritaAcaraController@assignAnalyst | Assign analyst |
 | PUT | `api/admin/berita-acara/{id}/assign-penyelia` | AdminController@assignPenyelia | Assign penyelia (`penyelia_ids`, role `penyelia`) |
-| PUT | `api/admin/berita-acara/{id}/assign-manager-teknis` | AdminController@assignManagerTeknis | Assign manager teknis (`manager_teknis_ids`, role `manager_teknis`) |
 | GET | `api/admin/analysts` | AdminController@getAnalysts | Daftar analis |
 | GET | `api/admin/penyelia` | AdminController@getPenyelias | Daftar penyelia (role `penyelia`) |
 | GET | `api/admin/manager-teknis` | AdminController@getManagerTeknis | Daftar manager teknis (role `manager_teknis`) |
@@ -148,6 +147,13 @@ backend/
 | GET | `api/penyelia/berita-acara` | VerificationController@penyeliaIndex | BA status `admin_verified`/`admin_revisi`/`penyelia_verified` yang di-assign |
 | GET | `api/penyelia/berita-acara/{id}` | VerificationController@penyeliaShow | Detail BA |
 | PUT | `api/penyelia/berita-acara/{id}/status` | VerificationController@penyeliaVerify | admin_verified → penyelia_verified/admin_revisi (tolak & perlu perbaikan sama-sama kembali ke admin) |
+
+### Penugasan Manager Teknis (oleh Analis)
+
+| Method | URI | Controller | Purpose |
+|---|---|---|---|
+| GET | `api/analyst/manager-teknis` | AnalystController@listManagerTeknis | Daftar manager teknis (permission `hasil_pengujian_rekap`) |
+| PUT | `api/analyst/berita-acara/{id}/rekap-analis` | AnalystController@storeRekapAnalis | Simpan rekap; `manager_teknis_ids` wajib jika belum ada yang ditugaskan |
 
 ### Manager Teknis Routes (permission: `hasil_pengujian_rekap`)
 
@@ -371,3 +377,7 @@ DB_DATABASE=db_lab_terpadu
 DB_USERNAME=root
 DB_PASSWORD=
 ```
+
+## Pra-generate PDF Berita Acara
+
+Setiap `BeritaAcara` disimpan lewat request web, `php artisan pdf:prewarm {id}` dijalankan sebagai proses terpisah (tanpa queue worker) dan hasilnya disimpan di `storage/app/pdf-cache`, sehingga download PDF langsung dari cache. Setelah template Word diganti, jalankan `php artisan pdf:prewarm` (tanpa id) untuk membuat ulang semuanya.

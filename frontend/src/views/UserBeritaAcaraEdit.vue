@@ -59,9 +59,12 @@ onMounted(async () => {
               return {
                 ...f,
                 type: 'checkbox' as const,
-                options: instruments.length > 0
-                  ? instruments.map(i => ({ label: i.name, is_other: false }))
-                  : f.options,
+                options: [
+                  ...(instruments.length > 0
+                    ? instruments.map(i => ({ label: i.name, is_other: false }))
+                    : (f.options || []).filter(o => !o.is_other)),
+                  { label: 'Lainnya', is_other: true },
+                ],
               }
             }
             return f
@@ -96,7 +99,7 @@ async function handleSubmit() {
     if (!result.valid) {
       const names = result.missingFields.slice(0, 3).join(', ')
       const extra = result.missingFields.length > 3 ? ` dan ${result.missingFields.length - 3} lainnya` : ''
-      toast.error(`Wajib diisi: ${names}${extra}`)
+      toast.error(names ? `Wajib diisi: ${names}${extra}` : result.invalidMessage!)
       if (result.firstErrorField) {
         setTimeout(() => scrollToField(result.firstErrorField!), 100)
       }

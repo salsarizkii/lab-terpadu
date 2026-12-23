@@ -1,4 +1,4 @@
-# Manual Penggunaan Aplikasi UPT Lab Terpadu (LIMS)
+# Manual Penggunaan Aplikasi Simpen - UPT Lab Terpadu (LIMS)
 
 > **Laboratory Information Management System** — Sistem Manajemen Informasi Laboratorium untuk Pengelolaan Pengujian Hasil Pengujian Penelitian
 
@@ -23,9 +23,9 @@
 
 ## 1. Tentang Aplikasi
 
-### Apa itu UPT Lab Terpadu?
+### Apa itu Simpen?
 
-**UPT Lab Terpadu** adalah aplikasi web berbasis **Laboratory Information Management System (LIMS)** yang dirancang untuk mengelola seluruh alur pengujian hasil pengujian penelitian di laboratorium terpadu. Aplikasi ini memudahkan peneliti/mahasiswa, analis, dan admin laboratorium dalam mengelola pengajuan pengujian, pembayaran, pemrosesan hasil pengujian, hingga penerbitan sertifikat hasil pengujian.
+**Simpen** adalah aplikasi web berbasis **Laboratory Information Management System (LIMS)** yang dirancang untuk mengelola seluruh alur pengujian hasil pengujian penelitian di laboratorium terpadu. Aplikasi ini memudahkan peneliti/mahasiswa, analis, dan admin laboratorium dalam mengelola pengajuan pengujian, pembayaran, pemrosesan hasil pengujian, hingga penerbitan sertifikat hasil pengujian.
 
 ### Siapa yang Menggunakan?
 
@@ -402,14 +402,6 @@ Dashboard menampilkan:
 4. Klik **"Assign"** — tercatat di Riwayat Aktivitas sebagai **"Penyelia Ditugaskan"**
 5. Setelah ter-assign, tombol berubah menjadi ringkasan **"Penyelia Ditugaskan"** beserta nama penyelia dan ikon **edit** (✏️) untuk mengubah penugasan
 
-#### Menugaskan Manager Teknis
-
-1. Buka detail berita acara di menu Berita Acara (admin)
-2. Di kartu **"Aksi"**, klik tombol **"Assign Manager Teknis"** (di bawah Assign Penyelia)
-3. Centang satu atau lebih manager teknis (daftar hanya menampilkan user dengan role **Manager Teknis**)
-4. Klik **"Assign"** — tercatat di Riwayat Aktivitas sebagai **"Manager Teknis Ditugaskan"**
-5. Setelah ter-assign, tombol berubah menjadi ringkasan **"Manager Teknis Ditugaskan"** beserta nama manager teknis dan ikon **edit** (✏️) untuk mengubah penugasan
-
 #### Melihat Riwayat Revisi
 
 1. Buka detail berita acara
@@ -590,6 +582,8 @@ Dashboard menampilkan:
 3. Hasil Pengujian akan muncul di panel admin untuk ditandai "Diambil"
 
 ### 7.6 Membuat Rekap Analis
+
+> **Manager Teknis** ditugaskan oleh analis: sebelum klik **Kirim**, centang minimal satu nama di bagian **Manager Teknis (verifikator rekap)** di bawah Total Biaya. Admin tidak menugaskan manager teknis.
 
 **URL:** `/analyst/samples/:id/rekap`
 

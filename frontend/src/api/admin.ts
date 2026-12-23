@@ -124,13 +124,6 @@ export const adminApi = {
     return data
   },
 
-  async assignManagerTeknis(id: number, managerTeknisIds: number[]): Promise<{ message: string; data: BeritaAcara }> {
-    const { data } = await api.put(`/admin/berita-acara/${id}/assign-manager-teknis`, {
-      manager_teknis_ids: managerTeknisIds,
-    })
-    return data
-  },
-
   async getUsers(params?: { search?: string; role?: string; is_verified?: string }): Promise<User[]> {
     const { data } = await api.get<User[]>('/admin/users', { params })
     return data

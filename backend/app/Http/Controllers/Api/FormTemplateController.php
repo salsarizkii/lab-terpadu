@@ -130,6 +130,8 @@ class FormTemplateController extends Controller
             'fields.*.options.*.is_other' => 'sometimes|boolean',
             'fields.*.is_required' => 'sometimes|boolean',
             'fields.*.locked' => 'sometimes|boolean',
+            'fields.*.min_digits' => 'nullable|integer|min:1|max:30',
+            'fields.*.max_digits' => 'nullable|integer|min:1|max:30|gte:fields.*.min_digits',
         ], $messages);
 
         $existingFields = $template->fields()->get()->keyBy('id');
@@ -161,6 +163,8 @@ class FormTemplateController extends Controller
                     'is_required' => $field['is_required'] ?? false,
                     'sort_order' => $index,
                     'locked' => !empty($field['locked']),
+                    'min_digits' => $field['min_digits'] ?? null,
+                    'max_digits' => $field['max_digits'] ?? null,
                 ]);
                 $incomingIds[] = $fieldId;
             } else {
@@ -172,6 +176,8 @@ class FormTemplateController extends Controller
                     'is_required' => $field['is_required'] ?? false,
                     'sort_order' => $index,
                     'locked' => !empty($field['locked']),
+                    'min_digits' => $field['min_digits'] ?? null,
+                    'max_digits' => $field['max_digits'] ?? null,
                 ]);
                 $incomingIds[] = $newField->id;
             }

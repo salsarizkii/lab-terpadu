@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Download } from '@lucide/vue'
 import Badge from './Badge.vue'
 import Button from './Button.vue'
-import { downloadRekapAnalis } from '../../utils/rekapDownload'
+import { downloadRekapAnalis, fetchRekapFile, rekapFileExt } from '../../utils/rekapDownload'
 import type { BeritaAcara } from '../../types'
 import { toast } from 'vue-sonner'
 
@@ -20,7 +20,7 @@ const downloadingRekap = ref(false)
 async function handleDownloadRekap() {
   downloadingRekap.value = true
   try {
-    await downloadRekapAnalis(props.beritaAcara, 'pdf')
+    await downloadRekapAnalis(props.beritaAcara)
     toast.success('Rekap analis berhasil diunduh')
   } catch {
     toast.error('Gagal mengunduh rekap analis')
@@ -29,16 +29,31 @@ async function handleDownloadRekap() {
   }
 }
 
-const rekapEntries = computed(() => {
-  const raw = props.beritaAcara.rekap_analis_data
-  if (!raw) return []
-  return Object.entries(raw)
-    .filter(([, v]) => v !== null && v !== undefined && v !== '')
-    .map(([k, v]) => ({
-      key: k.startsWith('field_') ? 'Hasil ' + k.replace('field_', '') : k,
-      val: String(v),
-    }))
-})
+const previewUrl = ref('')
+const previewError = ref(false)
+const ext = computed(() => rekapFileExt(props.beritaAcara))
+const isImage = computed(() => ['jpg', 'jpeg', 'png'].includes(ext.value))
+
+function clearPreview() {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = ''
+}
+
+watch(() => props.beritaAcara.berkas_ulang, async (path) => {
+  clearPreview()
+  previewError.value = false
+  // .doc lama tidak bisa dipratinjau, hanya diunduh
+  if (!path || ext.value === 'doc') return
+  try {
+    const endpoint = ext.value === 'docx' ? 'berkas-pdf' : 'berkas'
+    const blob = await fetchRekapFile(`/rekap-analis/${props.beritaAcara.id}/${endpoint}`)
+    previewUrl.value = URL.createObjectURL(blob)
+  } catch {
+    previewError.value = true
+  }
+}, { immediate: true })
+
+onBeforeUnmount(clearPreview)
 </script>
 
 <template>
@@ -52,16 +67,15 @@ const rekapEntries = computed(() => {
       <span class="rekap-value">{{ beritaAcara.judul_penelitian || '-' }}</span>
     </div>
 
-    <div v-if="rekapEntries.length" class="rekap-section">
-      <h4 class="rekap-section-title">Data Rekap Analis</h4>
-      <table class="rekap-table">
-        <tbody>
-          <tr v-for="entry in rekapEntries" :key="entry.key">
-            <td class="rekap-td-label">{{ entry.key }}</td>
-            <td class="rekap-td-value">{{ entry.val }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="rekap-section">
+      <h4 class="rekap-section-title">File Rekap Analis</h4>
+      <p v-if="!beritaAcara.berkas_ulang" class="rekap-value">Analis belum mengunggah file rekap.</p>
+      <template v-else>
+        <img v-if="previewUrl && isImage" :src="previewUrl" alt="Rekap analis" class="rekap-preview" />
+        <iframe v-else-if="previewUrl" :src="previewUrl" title="Rekap analis" class="rekap-preview rekap-preview--doc" />
+        <p v-else-if="previewError || ext === 'doc'" class="rekap-value">Pratinjau tidak tersedia, silakan unduh file.</p>
+        <p v-else class="rekap-value">Memuat pratinjau...</p>
+      </template>
     </div>
 
     <div v-if="beritaAcara.custom_items?.length" class="rekap-section">
@@ -82,7 +96,7 @@ const rekapEntries = computed(() => {
       <span class="rekap-value">{{ beritaAcara.keterangan }}</span>
     </div>
 
-    <div class="rekap-download-row">
+    <div v-if="beritaAcara.berkas_ulang" class="rekap-download-row">
       <Button size="sm" :loading="downloadingRekap" @click="handleDownloadRekap">
         <Download :size="14" />
         Download Rekap Analis
@@ -120,4 +134,6 @@ const rekapEntries = computed(() => {
 .rekap-td-value { padding: 6px 8px; color: #1e293b; border-bottom: 1px solid #f1f5f9; }
 .rekap-item-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: #1e293b; }
 .rekap-total { margin-top: 4px; padding-top: 8px; border-top: 1px solid #cbd5e1; }
+.rekap-preview { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; }
+.rekap-preview--doc { width: 100%; height: 520px; }
 </style>

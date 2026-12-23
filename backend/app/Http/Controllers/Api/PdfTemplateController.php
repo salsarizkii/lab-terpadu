@@ -400,6 +400,33 @@ class PdfTemplateController extends Controller
     }
 
     /**
+     * Render PDF berita acara ke cache di latar belakang agar download instan.
+     * Dipanggil oleh command `pdf:prewarm`.
+     */
+    public function warmBeritaAcara(int $id): bool
+    {
+        $template = PdfTemplate::where('type', 'berita_acara')->where('is_active', true)->first();
+        $cachePath = $this->cachePath('berita_acara', $id, $template, 'pdf');
+        if (!$cachePath || !BeritaAcara::whereKey($id)->exists()) {
+            return false;
+        }
+        if (is_file($cachePath) && filesize($cachePath) > 0) {
+            return true;
+        }
+
+        $pdf = DocxPdfService::generatePdf($template, $this->getRealData('berita_acara', $id));
+        if ($pdf === null) {
+            return false;
+        }
+
+        // Tulis ke file sementara dulu agar download tidak membaca file setengah jadi
+        $tmp = $cachePath . '.' . getmypid() . '.tmp';
+        file_put_contents($tmp, $pdf);
+
+        return rename($tmp, $cachePath);
+    }
+
+    /**
      * Path file cache untuk dokumen yang sudah pernah digenerate.
      * Key = hash dari tipe, id, versi template, dan tanggal update entitas terkait,
      * sehingga perubahan data otomatis membatalkan cache.
@@ -498,11 +525,20 @@ class PdfTemplateController extends Controller
     /**
      * Berkas rekap analis yang diunggah analis (mentah) untuk kebutuhan merge di klien.
      */
+    /** Pemohon baru boleh membuka file rekap setelah diverifikasi manager teknis */
+    private function ensureRekapReleased(BeritaAcara $ba): void
+    {
+        if ($ba->user_id === auth()->id() && $ba->status !== 'completed') {
+            abort(403, 'Rekap analis belum diverifikasi manager teknis');
+        }
+    }
+
     public function rekapBerkas($id)
     {
         $this->authorizeGenerate('rekap_analis', $id);
 
         $beritaAcara = BeritaAcara::findOrFail($id);
+        $this->ensureRekapReleased($beritaAcara);
         if (!$beritaAcara->berkas_ulang) {
             abort(404);
         }
@@ -523,6 +559,7 @@ class PdfTemplateController extends Controller
         $this->authorizeGenerate('rekap_analis', $id);
 
         $beritaAcara = BeritaAcara::findOrFail($id);
+        $this->ensureRekapReleased($beritaAcara);
         if (!$beritaAcara->berkas_ulang) {
             abort(404);
         }
@@ -706,6 +743,11 @@ class PdfTemplateController extends Controller
             return;
         }
 
+        // Manager teknis yang ditugaskan boleh membuka rekap analis
+        if ($type === 'rekap_analis' && $ba->managerTeknis()->where('users.id', $user->id)->exists()) {
+            return;
+        }
+
         abort(403, 'Anda tidak memiliki akses ke dokumen ini');
     }
 
@@ -719,6 +761,10 @@ class PdfTemplateController extends Controller
         }
 
         $payment = Payment::find($id);
+        $ba = $payment?->beritaAcara;
+        if ($ba && $ba->user_id === auth()->id() && $ba->status !== 'completed') {
+            return response()->json(['message' => 'Tagihan belum tersedia'], 403);
+        }
         if ($payment && $payment->discount_status === 'pending') {
             return response()->json([
                 'message' => 'Download tagihan dibekukan sampai pengajuan diskon diproses admin.',

@@ -1,4 +1,4 @@
-# UPT Lab Terpadu
+# Simpen - UPT Lab Terpadu
 
 Sistem Manajemen Laboratorium — pengelolaan pengajuan pengujian, berita acara, rekap analis, verifikasi berjenjang (admin → penyelia → manager teknis), pembayaran, diskon, hingga sertifikat.
 

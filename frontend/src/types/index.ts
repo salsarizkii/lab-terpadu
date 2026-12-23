@@ -172,6 +172,8 @@ export interface FormField {
   is_required: boolean
   sort_order?: number
   locked?: boolean
+  min_digits?: number | null
+  max_digits?: number | null
 }
 
 export interface FormTemplate {

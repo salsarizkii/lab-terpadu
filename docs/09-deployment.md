@@ -74,7 +74,7 @@ npm run dev:backend  # Backend only (port 8000)
 ### Backend `.env`
 
 ```env
-APP_NAME=LAB-TERPADU
+APP_NAME=Simpen
 APP_ENV=local
 APP_KEY=base64:...
 APP_DEBUG=true

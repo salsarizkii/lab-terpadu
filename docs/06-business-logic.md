@@ -18,7 +18,7 @@ Alur verifikasi bertingkat:
 1. **User** submit → `pending`
 2. **Admin** verifikasi (wajib nomor agenda) → `admin_verified`
 3. **Penyelia** verifikasi → `penyelia_verified` (analis mulai bekerja)
-4. **Analis** isi hasil pengujian + simpan rekap → `rekap_ready`
+4. **Analis** isi hasil pengujian, pilih Manager Teknis + simpan rekap → `rekap_ready`
 5. **Manager Teknis** verifikasi rekap → `completed` (kembali ke user untuk pembayaran)
 
 ### Status Definitions
@@ -122,7 +122,7 @@ if (!isset($validTransitions[$currentStatus][$newStatus])) {
 3. Admin pilih analyst → PUT /admin/berita-acara/{id}/assign-analyst
 4. Analyst bisa lihat assigned BA di /analyst/samples saat status penyelia_verified
 5. Analyst proses sample, update test_result
-6. Analyst simpan rekap → status otomatis rekap_ready
+6. Analyst pilih manager teknis (wajib), simpan rekap → status otomatis rekap_ready
 7. Manager teknis verifikasi rekap → completed
 ```
 
@@ -130,7 +130,7 @@ if (!isset($validTransitions[$currentStatus][$newStatus])) {
 
 - **Penyelia** melihat BA berstatus `admin_verified` (yang di-assign, kecuali punya `berita_acara_riwayat_semua`).
   Endpoint: `GET/PUT /api/penyelia/berita-acara[/{id}/status]` — transisi ke `penyelia_verified | revision | rejected`.
-- **Manager Teknis** melihat BA berstatus `rekap_ready` (yang di-assign). Endpoint: `GET/PUT /api/manager-teknis/berita-acara[/{id}/status]` — transisi ke `completed | revision | rejected`.
+- **Manager Teknis** melihat BA berstatus `rekap_ready` (yang di-assign analis saat mengirim rekap; admin tidak menugaskan). Endpoint: `GET/PUT /api/manager-teknis/berita-acara[/{id}/status]` — transisi ke `completed | revision | rejected`.
 - Controller: `VerificationController`, diakses lewat role/permission (`berita_acara_verify` untuk penyelia, `hasil_pengujian_rekap` untuk manager teknis).
 - Semua aksi dicatat ke ActivityLog: `admin_verified`, `penyelia_verified`, `rekap_verified`, `completed`.
 - **Override Super Admin**: `ensureRole()` di `VerificationController` selalu mengizinkan `superadmin`,
@@ -240,3 +240,7 @@ BeritaAcaraRevision::create([
 - Form fields define WHAT data to collect
 - Berita Acara stores the ACTUAL submitted data
 - Each BA field maps to a `berita_acaras` column
+
+## File Rekap Analis
+
+Dokumen "Rekap Analis" yang ditampilkan/diunduh di halaman Manager Teknis, Admin, dan User adalah file yang diunggah analis (`berkas_ulang`), bukan PDF hasil generate. Manager teknis yang ditugaskan boleh membukanya; pemohon baru bisa setelah status `completed`.

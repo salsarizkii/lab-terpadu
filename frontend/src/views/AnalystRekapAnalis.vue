@@ -14,10 +14,11 @@ import { analystApi } from '../api/analyst'
 import { formulaApi, type Formula } from '../api/formula'
 import { formTemplateApi } from '../api/formTemplate'
 import { readSession, writeSession, clearSession } from '../utils/persist'
-import type { BeritaAcara, FormField } from '../types'
+import type { BeritaAcara, FormField, User } from '../types'
 import { toast } from 'vue-sonner'
-import { Upload, X, FileText, Eye, Download } from '@lucide/vue'
+import { Upload, X, FileText, Eye, Download, Pencil } from '@lucide/vue'
 import api from '../api/axios'
+import UserAssignList from '../components/admin/UserAssignList.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -240,6 +241,9 @@ const showPreviewModal = ref(false)
 function onBerkasFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   berkasFile.value = input.files?.[0] || null
+  input.value = ''
+  // Langsung unggah begitu dipilih; tombol Upload tersisa untuk mencoba lagi bila gagal
+  handleUploadBerkas()
 }
 
 async function handleUploadBerkas() {
@@ -272,6 +276,16 @@ async function handleRemoveBerkas() {
   }
 }
 
+const managerList = ref<User[]>([])
+const managerIds = ref<number[]>([])
+const showManagerForm = ref(false)
+const assignedManagers = computed(() => managerList.value.filter(m => managerIds.value.includes(m.id)))
+
+function handleAssignManager(ids: number[]) {
+  managerIds.value = ids
+  showManagerForm.value = false
+}
+
 onMounted(async () => {
   const id = Number(route.params.id)
   if (!id || isNaN(id)) {
@@ -285,6 +299,8 @@ onMounted(async () => {
       api.get('/analyst/formulas').then(r => Array.isArray(r.data) ? r.data : []).catch(() => []),
     ])
     item.value = baData
+    managerIds.value = baData.manager_teknis?.map(m => m.id) || []
+    managerList.value = await analystApi.getManagerTeknis().catch(() => [])
     formulas.value = Array.isArray(formulasData) ? formulasData : []
 
     const savedBiaya = readSession<string>(`rekap_biaya_${id}`)
@@ -368,13 +384,8 @@ async function loadTemplate(tid: number) {
 }
 
 function getInitialData(): Record<string, any> {
-  if (hasExistingRekap.value) {
-    return { ...item.value!.rekap_analis_data }
-  }
-  if (item.value?.form_data) {
-    return { ...item.value.form_data }
-  }
-  return {}
+  // Jawaban user jadi dasar; isian rekap yang sudah tersimpan menimpanya
+  return { ...(item.value?.form_data || {}), ...(item.value?.rekap_analis_data || {}) }
 }
 
 async function loadRekapTemplate() {
@@ -432,7 +443,7 @@ async function handleSubmit() {
   if (!result.valid) {
     const names = result.missingFields.slice(0, 3).join(', ')
     const extra = result.missingFields.length > 3 ? ` dan ${result.missingFields.length - 3} lainnya` : ''
-    toast.error(`Wajib diisi: ${names}${extra}`)
+    toast.error(names ? `Wajib diisi: ${names}${extra}` : result.invalidMessage!)
     if (result.firstErrorField) {
       setTimeout(() => scrollToField(result.firstErrorField!), 100)
     }
@@ -444,7 +455,7 @@ async function handleSubmit() {
     if (!rekapResult.valid) {
       const names = rekapResult.missingFields.slice(0, 3).join(', ')
       const extra = rekapResult.missingFields.length > 3 ? ` dan ${rekapResult.missingFields.length - 3} lainnya` : ''
-      toast.error(`Wajib diisi (rekap analis): ${names}${extra}`)
+      toast.error(names ? `Wajib diisi (rekap analis): ${names}${extra}` : rekapResult.invalidMessage!)
       if (rekapResult.firstErrorField) {
         setTimeout(() => scrollToField(rekapResult.firstErrorField!), 100)
       }
@@ -457,10 +468,24 @@ async function handleSubmit() {
 
 async function doSubmit() {
   if (!item.value) return
+  if (!managerIds.value.length) {
+    toast.error('Pilih manager teknis terlebih dahulu')
+    return
+  }
   saving.value = true
   try {
     const firstFormula = formulaRows.value.find(r => r.formulaId && r.formulaId !== -1)
-    const combinedData = { ...formValues.value, ...rekapFormValues.value }
+    // Ambil isi form langsung: event update:values baru terkirim setelah ada isian yang diubah
+    const combinedData = {
+      ...getInitialData(),
+      ...dynamicFormRef.value?.values,
+      ...rekapDynamicFormRef.value?.values,
+    }
+    // File yang sudah dipilih tapi belum diklik "Upload" ikut diunggah saat Kirim
+    if (berkasFile.value) {
+      await analystApi.uploadBerkas(item.value.id, berkasFile.value)
+      berkasFile.value = null
+    }
     await analystApi.storeRekapAnalis(item.value.id, {
       rekap_analis_data: JSON.stringify(combinedData),
       rekap_analis_template_id: rekapTemplateIdVal.value || templateIdVal.value,
@@ -473,6 +498,7 @@ async function doSubmit() {
           amount: r.biaya || 0,
         })),
       keterangan: keterangan.value || null,
+      manager_teknis_ids: managerIds.value,
     })
     const updated = await analystApi.getBeritaAcaraDetail(item.value.id)
     item.value = updated
@@ -683,9 +709,36 @@ async function doSubmit() {
               </div>
             </div>
 
+            <div v-if="canWork" class="manager-pick">
+              <div v-if="assignedManagers.length" class="assign-summary">
+                <div class="assign-summary__label">Manager Teknis Ditugaskan</div>
+                <div class="assign-summary__chips">
+                  <span v-for="m in assignedManagers" :key="m.id" class="assign-chip">{{ m.name }}</span>
+                </div>
+                <button type="button" class="assign-edit" title="Ubah penugasan manager teknis" @click="showManagerForm = !showManagerForm">
+                  <Pencil :size="15" />
+                </button>
+              </div>
+              <Button v-else block variant="outline" @click="showManagerForm = !showManagerForm">
+                <Pencil :size="16" /> Assign Manager Teknis
+              </Button>
+
+              <div v-if="showManagerForm" class="assign-form">
+                <UserAssignList
+                  :users="managerList"
+                  :model-value="managerIds"
+                  submit-label="Assign"
+                  hint="Pilih satu atau lebih manager teknis untuk berita acara ini."
+                  @assign="handleAssignManager"
+                />
+              </div>
+            </div>
+
+            <p v-if="canWork && !managerIds.length" class="manager-required">Assign Manager Teknis dulu agar rekap bisa dikirim.</p>
+
             <div class="form-actions">
               <Button variant="outline" @click="router.push(`/analyst/samples/${route.params.id}`)">Batal</Button>
-              <Button v-if="canWork" :disabled="saving" @click="handleSubmit">
+              <Button v-if="canWork" :disabled="saving || uploadingBerkas || !managerIds.length" @click="handleSubmit">
                 {{ saving ? 'Mengirim...' : 'Kirim' }}
               </Button>
               <p v-else class="rekap-locked">Berita acara sedang tidak dalam tahap pengerjaan analis (status: {{ statusMap[item.status] || item.status }}).</p>
@@ -1055,4 +1108,14 @@ async function doSubmit() {
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
+
+.manager-pick { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.assign-form { margin-top: 12px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+.assign-summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+.assign-summary__label { font-size: 12px; font-weight: 600; color: #475569; white-space: nowrap; }
+.assign-summary__chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.assign-chip { padding: 3px 10px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 12px; font-weight: 500; border-radius: 999px; }
+.assign-edit { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
+.assign-edit:hover { background: #eff6ff; color: #2563eb; }
+.manager-required { margin-top: 8px; font-size: 12px; color: var(--color-danger); text-align: right; }
 </style>

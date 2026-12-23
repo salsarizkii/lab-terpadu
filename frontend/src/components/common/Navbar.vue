@@ -145,7 +145,7 @@ function confirmLogout() {
         </div>
       </div>
       <div class="navbar__brand-text">
-        <span class="navbar__title">SimaRis</span>
+        <span class="navbar__title">Simpen</span>
         <span class="navbar__subtitle">UPT Lab Terpadu</span>
       </div>
     </div>

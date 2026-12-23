@@ -4,7 +4,7 @@ import { toast } from 'vue-sonner'
 import api from '../../api/axios'
 import { useAuthStore } from '../../stores/authStore'
 import { buildDownloadFilename, downloadBlob } from '../../utils/download'
-import { downloadRekapAnalis } from '../../utils/rekapDownload'
+import { downloadRekapAnalis, rekapFileExt } from '../../utils/rekapDownload'
 import type { BeritaAcara } from '../../types'
 import Button from './Button.vue'
 
@@ -26,10 +26,6 @@ const isStaff = computed(() =>
   ['superadmin', 'admin', 'manager_teknis'].includes(auth.effectiveRole ?? ''),
 )
 
-function hasRekapData(ba: BeritaAcara): boolean {
-  return !!ba.rekap_analis_data && Object.keys(ba.rekap_analis_data).length > 0
-}
-
 function isPaid(ba: BeritaAcara): boolean {
   return ba.payment?.status === 'approved'
 }
@@ -38,6 +34,7 @@ interface DownloadItem {
   key: string
   label: string
   format: 'pdf' | 'docx'
+  badge?: string
 }
 
 const items = computed<DownloadItem[]>(() => {
@@ -46,17 +43,16 @@ const items = computed<DownloadItem[]>(() => {
     { key: 'ba-pdf', label: 'Berita Acara', format: 'pdf' },
     { key: 'ba-docx', label: 'Berita Acara', format: 'docx' },
   ]
-  if (props.showRekap || isStaff.value || hasRekapData(ba)) {
-    list.push(
-      { key: 'rekap-pdf', label: 'Rekap Analis', format: 'pdf' },
-      { key: 'rekap-docx', label: 'Rekap Analis', format: 'docx' },
-    )
+  // User baru bisa mengunduh setelah diverifikasi manager teknis
+  if (ba.berkas_ulang && (props.showRekap || isStaff.value || ba.status === 'completed')) {
+    list.push({ key: 'rekap-file', label: 'Rekap Analis', format: 'pdf', badge: rekapFileExt(ba).toUpperCase() })
   }
   list.push(
     { key: 'lks-pdf', label: 'Lembar Kendali Sampel', format: 'pdf' },
     { key: 'lks-docx', label: 'Lembar Kendali Sampel', format: 'docx' },
   )
-  if (ba.payment) {
+  // User baru melihat tagihan setelah tahap pembayaran terbuka (BA completed)
+  if (ba.payment && (isStaff.value || ba.status === 'completed')) {
     list.push(
       { key: 'tagihan-pdf', label: 'Tagihan', format: 'pdf' },
       { key: 'tagihan-docx', label: 'Tagihan', format: 'docx' },
@@ -121,10 +117,10 @@ async function handleDownload(item: DownloadItem) {
 
   busyKey.value = item.key
   open.value = false
-  const loadingToast = toast.loading(`Menyiapkan dokumen ${item.label} (${format === 'pdf' ? 'PDF' : 'Word'})...`)
+  const loadingToast = toast.loading(`Menyiapkan dokumen ${item.label} (${item.badge || (format === 'pdf' ? 'PDF' : 'Word')})...`)
   try {
     if (type === 'rekap_analis') {
-      await downloadRekapAnalis(props.beritaAcara, format)
+      await downloadRekapAnalis(props.beritaAcara)
     } else {
       const { data } = await api.get<Blob>(url, {
         responseType: 'blob',
@@ -136,7 +132,7 @@ async function handleDownload(item: DownloadItem) {
       const filename = buildDownloadFilename(type, props.beritaAcara.nomor_agenda, id, format)
       downloadBlob(data, filename)
     }
-    toast.success(`${item.label} (${format === 'pdf' ? 'PDF' : 'Word'}) berhasil diunduh`, { id: loadingToast })
+    toast.success(`${item.label} (${item.badge || (format === 'pdf' ? 'PDF' : 'Word')}) berhasil diunduh`, { id: loadingToast })
   } catch {
     toast.error('Gagal mengunduh dokumen, silakan coba lagi', { id: loadingToast })
   } finally {
@@ -181,7 +177,7 @@ document.addEventListener('click', onDocumentClick)
             @click="handleDownload(item)"
           >
             <span class="dl-menu__badge" :class="`dl-menu__badge--${item.format}`">
-              {{ item.format === 'pdf' ? 'PDF' : 'DOC' }}
+              {{ item.badge || (item.format === 'pdf' ? 'PDF' : 'DOC') }}
             </span>
             <span class="dl-menu__item-label">{{ item.label }}</span>
             <span v-if="busyKey === item.key" class="dl-menu__spinner" />

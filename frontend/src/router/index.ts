@@ -85,6 +85,12 @@ const routes = [
     meta: { auth: true, permission: 'hasil_pengujian_riwayat_personal' },
   },
   {
+    path: '/user/samples/:id',
+    name: 'UserSampleRekap',
+    component: () => import('../views/UserSampleRekap.vue'),
+    meta: { auth: true, permission: 'hasil_pengujian_riwayat_personal' },
+  },
+  {
     path: '/user/certificates',
     name: 'UserCertificate',
     component: () => import('../views/UserCertificate.vue'),

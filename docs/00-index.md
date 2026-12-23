@@ -1,4 +1,4 @@
-# LAB TERPADU - Dokumentasi Proyek
+# Simpen (UPT Lab Terpadu) - Dokumentasi Proyek
 
 Sistem Manajemen Laboratorium Terpadu (LIMS) untuk pengelolaan pengujian hasil pengujian penelitian.
 
@@ -82,7 +82,7 @@ php artisan db:seed
 1. **Pengajuan** — User membuat & mengirim Berita Acara (form pengajuan lab 20+ field) → `pending`
 2. **Verifikasi Admin** — Admin setujui (wajib nomor agenda) → `admin_verified`
 3. **Verifikasi Penyelia** — Penyelia setujui → `penyelia_verified`
-4. **Rekap Analis** — Analis proses hasil pengujian & simpan rekap → `rekap_ready`
+4. **Rekap Analis** — Analis proses hasil pengujian & pilih Manager Teknis, simpan rekap → `rekap_ready`
 5. **Verifikasi Manager Teknis** — Manager setujui rekap → `completed` (kembali ke user)
 6. **Pembayaran & Sertifikat** — User bayar → admin konfirmasi → sertifikat
 

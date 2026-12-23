@@ -350,6 +350,15 @@ function onDrop(e: DragEvent, toIndex: number) {
           <hr class="field-divider-preview" />
         </div>
 
+        <div v-if="field.type === 'phone'" class="field-digits" @click.stop>
+          <label>Digit minimal
+            <input type="number" min="1" max="30" placeholder="10" :value="field.min_digits ?? ''" @input="updateField(index, { min_digits: Number(($event.target as HTMLInputElement).value) || null })" />
+          </label>
+          <label>Digit maksimal
+            <input type="number" min="1" max="30" placeholder="15" :value="field.max_digits ?? ''" @input="updateField(index, { max_digits: Number(($event.target as HTMLInputElement).value) || null })" />
+          </label>
+        </div>
+
         <div v-if="!field.locked" class="field-card__footer">
           <label class="field-toggle" @click.stop>
             <input type="checkbox" :checked="field.is_required" @change="updateField(index, { is_required: ($event.target as HTMLInputElement).checked })" />
@@ -421,6 +430,8 @@ function onDrop(e: DragEvent, toIndex: number) {
 .field-card--selected { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); position: relative; z-index: 10; }
 .field-card--heading, .field-card--paragraph, .field-card--divider { border-style: dashed; background: #fafbfc; }
 .field-card--dragging { opacity: 0.4; }
+.field-digits { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: #64748b; }
+.field-digits input { width: 70px; margin-left: 6px; padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 6px; }
 .field-card--locked { border-color: #e2e8f0; background: #fafbfc; }
 .field-card--locked .field-label-input { color: #1e293b; cursor: default; }
 

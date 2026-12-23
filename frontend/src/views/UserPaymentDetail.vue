@@ -465,7 +465,7 @@ async function handleDownloadTagihan() {
               </div>
 
               <!-- Download tagihan button -->
-              <Button block variant="outline" :disabled="discountPending" @click="handleDownloadTagihan" style="margin-bottom: 10px;">
+              <Button v-if="payment.berita_acara?.status === 'completed'" block variant="outline" :disabled="discountPending" @click="handleDownloadTagihan" style="margin-bottom: 10px;">
                 <FileText :size="18" style="margin-right: 6px;" />
                 Download Tagihan (PDF)
               </Button>

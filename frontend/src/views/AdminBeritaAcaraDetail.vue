@@ -70,12 +70,10 @@ const legacyEditDefaults: Record<LegacyEditKey, string> = {
 const item = ref<BeritaAcara | null>(null)
 const analysts = ref<User[]>([])
 const penyelias = ref<User[]>([])
-const managerTeknis = ref<User[]>([])
 const loading = ref(true)
 const saving = ref(false)
 const savingAnalyst = ref(false)
 const savingPenyelia = ref(false)
-const savingManagerTeknis = ref(false)
 const showVerification = ref(false)
 const showRevisionModal = ref(false)
 const revisionNote = ref('')
@@ -84,7 +82,6 @@ const selectedRevision = ref<any>(null)
 const templateFields = ref<FormField[]>([])
 const showAssignForm = ref(false)
 const showPenyeliaForm = ref(false)
-const showManagerTeknisForm = ref(false)
 const showEditModal = ref(false)
 const savingEdit = ref(false)
 const editDynamicRef = ref<InstanceType<typeof DynamicForm> | null>(null)
@@ -147,10 +144,6 @@ const currentPenyeliaIds = computed(() =>
  item.value?.penyelias?.map(v => v.id) || []
 )
 
-const currentManagerTeknisIds = computed(() =>
- item.value?.manager_teknis?.map(m => m.id) || []
-)
-
 const assignedAnalysts = computed<User[]>(() => {
   if (item.value?.analysts?.length) return item.value.analysts
   if (item.value?.analyst_id) {
@@ -161,7 +154,6 @@ const assignedAnalysts = computed<User[]>(() => {
 })
 
 const assignedPenyelias = computed<User[]>(() => item.value?.penyelias || [])
-const assignedManagerTeknis = computed<User[]>(() => item.value?.manager_teknis || [])
 
 const selectedAnalysts = computed(() =>
   analysts.value.filter(a => pendingAnalystIds.value.includes(a.id))
@@ -202,16 +194,14 @@ onMounted(async () => {
     return
   }
   try {
-    const [baData, analystsData, penyeliasData, managerTeknisData] = await Promise.all([
+    const [baData, analystsData, penyeliasData] = await Promise.all([
       adminApi.getBeritaAcaraDetail(id),
       adminApi.getAnalysts(),
       adminApi.getPenyelias(),
-      adminApi.getManagerTeknis(),
     ])
     item.value = baData
     analysts.value = analystsData
     penyelias.value = penyeliasData
-    managerTeknis.value = managerTeknisData
     nomorAgenda.value = baData.nomor_agenda || ''
     if (item.value?.form_template_id) {
       try {
@@ -378,22 +368,6 @@ async function handleAssignPenyelia(penyeliaIds: number[]) {
  }
 }
 
-async function handleAssignManagerTeknis(managerTeknisIds: number[]) {
- if (!item.value) return
- savingManagerTeknis.value = true
- try {
-   const res = await adminApi.assignManagerTeknis(item.value.id, managerTeknisIds)
-   const updated = await adminApi.getBeritaAcaraDetail(item.value.id)
-   item.value = updated
-   showManagerTeknisForm.value = false
-   toast.success(res.message)
- } catch (e: any) {
-   toast.error(e.response?.data?.message || 'Gagal')
- } finally {
-   savingManagerTeknis.value = false
- }
-}
-
 function openRevisionModal() {
   revisionNote.value = ''
   showRevisionModal.value = true
@@ -435,7 +409,7 @@ async function submitEdit() {
     if (!result.valid) {
       const names = result.missingFields.slice(0, 3).join(', ')
       const extra = result.missingFields.length > 3 ? ` dan ${result.missingFields.length - 3} lainnya` : ''
-      toast.error(`Wajib diisi: ${names}${extra}`)
+      toast.error(names ? `Wajib diisi: ${names}${extra}` : result.invalidMessage!)
       return
     }
   }
@@ -771,48 +745,6 @@ function getRevisionDiff(rev: any) {
                   </div>
                 </template>
 
-                <template v-if="auth.hasPermission('berita_acara_verify')">
-                  <div class="section-divider">
-                    <div v-if="assignedManagerTeknis.length" class="assign-summary">
-                      <div class="assign-summary__label">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
-                        Manager Teknis Ditugaskan
-                      </div>
-                      <div class="assign-summary__chips">
-                        <span v-for="m in assignedManagerTeknis" :key="m.id" class="assign-chip">{{ m.name }}</span>
-                      </div>
-                      <button
-                        class="assign-edit"
-                        title="Ubah penugasan manager teknis"
-                        @click="showManagerTeknisForm = !showManagerTeknisForm"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                      </button>
-                    </div>
-
-                    <Button
-                      v-else
-                      block
-                      variant="outline"
-                      :disabled="!canAssign"
-                      @click="showManagerTeknisForm = !showManagerTeknisForm"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                      Assign Manager Teknis
-                    </Button>
-
-                    <div v-if="showManagerTeknisForm" class="assign-form">
-                      <UserAssignList
-                        :users="managerTeknis"
-                        v-model="currentManagerTeknisIds"
-                        :loading="savingManagerTeknis"
-                        submit-label="Assign"
-                        hint="Pilih satu atau lebih manager teknis untuk berita acara ini."
-                        @assign="handleAssignManagerTeknis"
-                      />
-                    </div>
-                  </div>
-                </template>
               </div>
             </Card>
           </div>

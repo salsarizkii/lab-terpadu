@@ -1,5 +1,5 @@
 import api from './axios'
-import type { BeritaAcara, Sample } from '../types'
+import type { BeritaAcara, Sample, User } from '../types'
 import type { CalculateResult } from './formula'
 
 export const analystApi = {
@@ -10,6 +10,11 @@ export const analystApi = {
 
   async getBeritaAcaraDetail(id: number): Promise<BeritaAcara> {
     const { data } = await api.get<BeritaAcara>(`/analyst/berita-acara/${id}`)
+    return data
+  },
+
+  async getManagerTeknis(): Promise<User[]> {
+    const { data } = await api.get<User[]>('/analyst/manager-teknis')
     return data
   },
 
@@ -46,6 +51,7 @@ export const analystApi = {
     formula_id?: number | null
     custom_items?: Array<{ name: string; amount: number }>
     keterangan?: string | null
+    manager_teknis_ids?: number[]
   }): Promise<BeritaAcara> {
     const { data } = await api.put(
       `/analyst/berita-acara/${beritaAcaraId}/rekap-analis`,

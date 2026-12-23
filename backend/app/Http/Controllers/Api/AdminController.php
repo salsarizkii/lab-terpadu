@@ -261,6 +261,7 @@ class AdminController extends Controller
         $changed = $newIds->diff($currentIds)->isNotEmpty() || $currentIds->diff($newIds)->isNotEmpty();
 
         $beritaAcara->analysts()->sync($validAnalysts);
+        $beritaAcara->touch();
 
         $note = trim((string) $request->note ?: '');
 
@@ -392,6 +393,7 @@ class AdminController extends Controller
         $changed = $newIds->diff($currentIds)->isNotEmpty() || $currentIds->diff($newIds)->isNotEmpty();
 
         $beritaAcara->penyelias()->sync($validPenyelias);
+        $beritaAcara->touch();
 
         if ($changed) {
             $names = User::whereIn('id', $validPenyelias)->pluck('name')->implode(', ');
@@ -412,40 +414,6 @@ class AdminController extends Controller
         $managerTeknis = User::where('role', 'manager_teknis')->orderByDesc('created_at')->get();
 
         return response()->json($managerTeknis);
-    }
-
-    public function assignManagerTeknis(Request $request, $id)
-    {
-        $request->validate([
-            'manager_teknis_ids' => 'required|array|min:1',
-            'manager_teknis_ids.*' => 'exists:users,id',
-        ]);
-
-        $beritaAcara = BeritaAcara::findOrFail($id);
-
-        $validManagers = User::whereIn('id', $request->manager_teknis_ids)
-            ->where('role', 'manager_teknis')
-            ->pluck('id');
-
-        if ($validManagers->isEmpty()) {
-            return response()->json(['message' => 'Tidak ada manager teknis valid yang dipilih'], 422);
-        }
-
-        $newIds = $validManagers->sort()->values();
-        $currentIds = $beritaAcara->managerTeknis->pluck('id')->sort()->values();
-        $changed = $newIds->diff($currentIds)->isNotEmpty() || $currentIds->diff($newIds)->isNotEmpty();
-
-        $beritaAcara->managerTeknis()->sync($validManagers);
-
-        if ($changed) {
-            $names = User::whereIn('id', $validManagers)->pluck('name')->implode(', ');
-            ActivityLogService::log($beritaAcara->id, 'manager_teknis_assigned', 'Menugaskan manager teknis: ' . $names);
-        }
-
-        return response()->json([
-            'message' => $changed ? 'Manager teknis berhasil di-assign' : 'Tidak ada perubahan penugasan manager teknis',
-            'data' => $beritaAcara->load('managerTeknis'),
-        ]);
     }
 
     /**

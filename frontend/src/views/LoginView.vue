@@ -46,8 +46,8 @@ function handleForgotPassword() {
   <div class="login-page">
     <div class="login-card">
       <div class="login-header">
-        <h1>UPT Lab Terpadu</h1>
-        <p>Pemesanan Data Hasil Pengujian Penelitian</p>
+        <h1>Simpen</h1>
+        <p>UPT Lab Terpadu - Pemesanan Data Hasil Pengujian Penelitian</p>
       </div>
       <LoginForm @submit="handleLogin" :loading="loading" :error="error" @forgot-password="handleForgotPassword" />
       <p class="login-footer">

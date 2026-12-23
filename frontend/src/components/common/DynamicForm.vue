@@ -113,10 +113,34 @@ function setFieldValue(f: FormField, i: number, val: any) {
   errors.value.delete(key)
 }
 
+// Opsi "isi manual" disimpan sebagai "Lainnya: <teks>"
+function isChecked(f: FormField, i: number, option: string): boolean {
+  const arr = getFieldValue(f, i)
+  return Array.isArray(arr) && arr.some((v: string) => v === option || v.startsWith(`${option}: `))
+}
+
+function otherText(f: FormField, i: number, option: string): string {
+  const entry = (getFieldValue(f, i) as string[]).find(v => v.startsWith(`${option}: `))
+  return entry ? entry.slice(option.length + 2) : ''
+}
+
+function setOtherText(f: FormField, i: number, option: string, text: string) {
+  values.value[fieldKey(f, i)] = (getFieldValue(f, i) as string[]).map(v =>
+    v === option || v.startsWith(`${option}: `) ? (text ? `${option}: ${text}` : option) : v,
+  )
+}
+
+function otherError(f: FormField, i: number): string {
+  const arr = getFieldValue(f, i)
+  if (f.type !== 'checkbox' || !Array.isArray(arr)) return ''
+  const empty = (f.options || []).find(o => o.is_other && arr.includes(o.label))
+  return empty ? `Isi keterangan "${empty.label}"` : ''
+}
+
 function toggleCheckbox(f: FormField, i: number, option: string) {
   const key = fieldKey(f, i)
   const arr = values.value[key] || []
-  const idx = arr.indexOf(option)
+  const idx = arr.findIndex((v: string) => v === option || v.startsWith(`${option}: `))
   if (idx >= 0) {
     arr.splice(idx, 1)
   } else {
@@ -158,7 +182,17 @@ onUnmounted(() => {
   document.removeEventListener('click', handleClickOutsideCheckbox)
 })
 
-function validate(): { valid: boolean; firstErrorField?: string; missingFields: string[] } {
+function phoneError(f: FormField, i: number): string {
+  const value = String(values.value[fieldKey(f, i)] ?? '').trim()
+  if (f.type !== 'phone' || !value) return ''
+  const min = f.min_digits ?? 10
+  const max = f.max_digits ?? Math.max(15, min)
+  if (!/^\+?\d+$/.test(value)) return 'Hanya boleh angka'
+  const length = value.replace('+', '').length
+  return length < min || length > max ? `Nomor harus ${min}-${max} digit` : ''
+}
+
+function validate(): { valid: boolean; firstErrorField?: string; missingFields: string[]; invalidMessage?: string } {
   errors.value.clear()
   let firstError: string | undefined
   const missingFields: string[] = []
@@ -199,7 +233,15 @@ function validate(): { valid: boolean; firstErrorField?: string; missingFields: 
     }
   }
 
-  return { valid: errors.value.size === 0, firstErrorField: firstError, missingFields }
+  let invalidMessage: string | undefined
+  props.fields.forEach((f, i) => {
+    const message = phoneError(f, i) || otherError(f, i)
+    if (!message) return
+    invalidMessage ??= `${f.label}: ${message}`
+    firstError ??= fieldId(f, i)
+  })
+
+  return { valid: errors.value.size === 0 && !invalidMessage, firstErrorField: firstError, missingFields, invalidMessage }
 }
 
 function hasError(f: FormField, i: number): boolean {
@@ -233,7 +275,8 @@ defineExpose({ values, validate, clearPersisted })
           :label="field.label"
           :type="field.type === 'phone' ? 'tel' : field.type"
           :required="field.is_required"
-          :placeholder="field.type === 'date' ? 'YYYY-MM-DD' : field.type === 'time' ? 'HH:MM' : ''"
+          :placeholder="field.type === 'date' ? 'YYYY-MM-DD' : field.type === 'time' ? 'HH:MM' : field.type === 'phone' ? '08xxxxxxxxxx' : ''"
+          :error="phoneError(field, i)"
         />
         <p v-if="hasError(field, i)" class="df-error-text">Pertanyaan ini wajib diisi</p>
       </div>
@@ -302,17 +345,27 @@ defineExpose({ values, validate, clearPersisted })
                 <input
                   type="checkbox"
                   :value="opt.label"
-                  :checked="(getFieldValue(field, i) || []).includes(opt.label)"
+                  :checked="isChecked(field, i, opt.label)"
                   @change="toggleCheckbox(field, i, opt.label)"
                 />
                 <span class="df-checkbox-item__check">
-                  <svg v-if="(getFieldValue(field, i) || []).includes(opt.label)" width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <svg v-if="isChecked(field, i, opt.label)" width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </span>
                 <span class="df-checkbox-item__label">{{ opt.label }}</span>
               </label>
             </div>
           </Transition>
         </div>
+        <template v-for="opt in field.options" :key="opt.label">
+          <input
+            v-if="opt.is_other && isChecked(field, i, opt.label)"
+            type="text"
+            class="df-other-input"
+            :placeholder="`Tulis ${opt.label.toLowerCase()}...`"
+            :value="otherText(field, i, opt.label)"
+            @input="setOtherText(field, i, opt.label, ($event.target as HTMLInputElement).value)"
+          />
+        </template>
         <p v-if="hasError(field, i)" class="df-error-text">Pertanyaan ini wajib diisi</p>
       </div>
 
@@ -684,4 +737,5 @@ defineExpose({ values, validate, clearPersisted })
   margin: 0;
   font-weight: 500;
 }
+.df-other-input { width: 100%; margin-top: 8px; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; }
 </style>

@@ -2,7 +2,7 @@
 set -e
 
 cat > .env <<ENVEOF
-APP_NAME="UPT Lab Terpadu"
+APP_NAME="Simpen"
 APP_ENV=${APP_ENV:-production}
 APP_DEBUG=${APP_DEBUG:-false}
 APP_KEY=${APP_KEY:-}
